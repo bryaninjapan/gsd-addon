@@ -199,6 +199,37 @@ for flag in --help -h; do
   fi
 done
 
+# --- (3) cross-project pre-flight (plan 07-01 Task 3) ---
+# missing ROADMAP: git repo but not a GSD project → exit 1 + HINT
+OUT_NOGSD="$(cd "$FIX_NOGSD" && env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" 1 2>&1)"
+RC_NOGSD=$?
+if [[ $RC_NOGSD -ne 0 ]] && printf '%s\n' "$OUT_NOGSD" | grep -q '^HINT:' \
+   && printf '%s\n' "$OUT_NOGSD" | grep -q 'ROADMAP.md'; then
+  pass "non-GSD target (no ROADMAP.md) rejected with HINT"
+else
+  fail "non-GSD target: rc=$RC_NOGSD output=$OUT_NOGSD"
+fi
+
+# phase not in ROADMAP: only Phases 1/2/6.2 defined → phase 99 rejected, HINT lists 1
+OUT_99="$(run_dry "$FIX_H3" 99)"
+RC_99=$?
+if [[ $RC_99 -ne 0 ]] && printf '%s\n' "$OUT_99" | grep -q '^HINT: 可用的 phase:' \
+   && printf '%s\n' "$OUT_99" | grep -q '1'; then
+  pass "undefined phase 99 rejected; HINT lists available phases including 1"
+else
+  fail "undefined phase 99: rc=$RC_99 output=$OUT_99"
+fi
+
+# non-GSD plain directory (no git, no ROADMAP) → rejected instead of silently dispatching
+mkdir -p "$TMPDIR_FIXTURES/plain-dir"
+OUT_MISSING="$(cd "$TMPDIR_FIXTURES/plain-dir" && env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" 1 2>&1)"
+RC_MISSING=$?
+if [[ $RC_MISSING -ne 0 ]] && printf '%s\n' "$OUT_MISSING" | grep -q 'ROADMAP.md'; then
+  pass "non-GSD plain directory (no git, no ROADMAP) rejected"
+else
+  fail "plain directory: rc=$RC_MISSING output=$OUT_MISSING"
+fi
+
 echo ""
 echo "── 結果: $PASS_COUNT PASS / $FAIL_COUNT FAIL ──────────────"
 if [[ $FAIL_COUNT -gt 0 ]]; then

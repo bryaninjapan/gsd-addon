@@ -222,12 +222,25 @@ if ! git -C "$TARGET_DIR" rev-parse --git-dir >/dev/null 2>&1; then
   echo "   (派工可能仍會執行,但 git diff 驗收會失敗)"
 fi
 
+# 驗證 TARGET_DIR 是 GSD 專案(有 .planning/ROADMAP.md)
+if [[ ! -f "$TARGET_DIR/.planning/ROADMAP.md" ]]; then
+  echo "✗ FAIL: 找不到 GSD 專案 (缺少 .planning/ROADMAP.md): $TARGET_DIR"
+  echo "HINT: 確認你在正確的專案目錄,或設定 TARGET_DIR=/path/to/project"
+  exit 1
+fi
+
+# 驗證 PHASE 有定義在目標 ROADMAP 中(reuse extract_phase_section,與派工時讀的段落一致)
+PHASE_SECTION="$(extract_phase_section)"
+if [[ -z "${PHASE_SECTION//[[:space:]]/}" ]]; then
+  AVAILABLE="$(grep -oE '^##+ Phase [0-9]+(\.[0-9]+)?' "$TARGET_DIR/.planning/ROADMAP.md" | grep -oE '[0-9]+(\.[0-9]+)?' | sort -u | tr '\n' ' ')"
+  echo "✗ FAIL: Phase $PHASE 不在 ROADMAP 中: $TARGET_DIR/.planning/ROADMAP.md"
+  echo "HINT: 可用的 phase: $AVAILABLE"
+  exit 1
+fi
+
 # 註:先前這裡會呼叫 gsd-permission-audit.sh 檢查 opencode.json 跨目錄白名單。
 # 現在派工一律 cd 進 TARGET_DIR 執行(見下方 opencode run),TARGET_DIR 底下
 # 的檔案對士兵來說就是 cwd 內的檔案,不再需要外部目錄白名單,故跳過此檢查。
-
-# ---- 解析目標專案的 phase 段落(前置檢查與 DISPATCH_DRY_RUN 共用) ----
-PHASE_SECTION="$(extract_phase_section)"
 
 # ---- DISPATCH_DRY_RUN:解析驗證模式 ----
 # 設定 DISPATCH_DRY_RUN 時,跑完整解析+前置驗證,印出 DRY_RUN 區塊後 exit 0——不建立
