@@ -11,8 +11,8 @@ last_activity: "2026-08-20"
 
 **Current Milestone**: 1.2 ✅ Complete — Dispatch System Resilience & Retry Mechanism  
 **Current Phase**: 07 — Cross-Runtime Dispatch Robustness 🔄 **IN PROGRESS**
-**Current Plan**: Phases 02-07 (Milestone 1.2 + Phase 6-7 enhancements)
-**Status**: Phase 7 Started — Research Complete, Planning Next
+**Current Plan**: 07-01 through 07-04 (tracer-first, 3 waves)
+**Status**: Phase 7 Planned & Verified — Ready to Execute
 **Last Activity**: 2026-08-20
 
 ## Current Position
@@ -23,14 +23,16 @@ Milestone 1.2 complete + Phase 6-7 (Advanced Dispatch):
 - Phase 04 ✅: Retry Wrapper Implementation
 - Phase 05 ✅: Integration & Testing
 - Phase 06 ✅: Debug Tool (Layer 1-4) + Layer 5 Diagnosis
-- Phase 07 🔄: Cross-Runtime Dispatch Robustness (research done, planning phase next)
+- Phase 07 🔄: Cross-Runtime Dispatch Robustness (planned + verified, execution next)
 
-Phase 07 deliverables (in progress):
-- Research ✅: GSD Core analysis, soapwavehealing incident analysis
-- Context ✅: 8 design decisions documented
+Phase 07 deliverables:
+- Research ✅: GSD Core analysis, soapwavehealing incident analysis + 2026-08-20 addenda (cd-into-TARGET_DIR architecture history, AI-agent-generated command finding)
+- Context ✅: 8 design decisions + scope item 8 (unknown-flag rejection)
 - ROADMAP ✅: Phase 7 objectives updated
-- STATE ✅: This document, transition to Phase 7
-- Implementation 🔄: gsd-dispatch.sh + gsd-dispatch-chain.sh + gsd-dispatch-debug.sh enhancements
+- STATE ✅: This document
+- Pattern Map ✅: 07-PATTERNS.md — analog patterns in all 3 scripts, flagged debug-tool log-path reconciliation
+- Plans ✅: 4 plans (07-01..07-04), tracer-first, 3 waves — gsd-plan-checker VERIFICATION PASSED (commit `5a6d800`)
+- Implementation ⏳: not started — next step is `/gsd-execute-phase 07`
 
 ## Decisions
 
