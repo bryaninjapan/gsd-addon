@@ -393,6 +393,75 @@ echo "✓ research complete ($FILE_COUNT files, $(du -sh "$TARGET_DIR/.planning/
 
 ---
 
+## Addendum (2026-08-20): Pre-gsd-addon Architecture History
+
+This research initially framed the soapwavehealing failure purely as a path-resolution bug in
+isolation. A cross-check against ClaudeWiki's pre-gsd-addon dispatch history
+(`junshi-shibing-cross-project-dispatch-guide.md`, 2026-06-18) surfaced two things this
+document originally missed.
+
+### A1: Why `cd "$TARGET_DIR"` is safe now (it wasn't always)
+
+Before gsd-addon existed as an independent repo (created 2026-08-18), `gsd-dispatch.sh` lived
+inside the vault (ClaudeWiki) and dispatched successfully to blackrock-crypto-etf-tracker,
+resume-generator, etf-flow-database, and soapwavehealing. That era's SOP had a **hard rule:
+never `cd` into TARGET_DIR**. The reason: dispatch used `opencode run --command <name>`, which
+resolves the command definition and `.opencode.json` permission whitelist **relative to cwd at
+launch**. `cd`-ing into the target project would lose the vault's whitelist (which explicitly
+allow-listed each target project's path) and lose access to the vault's `.opencode/gsd-core/`
+command library — causing exactly the "permission denied" / "command not found" failures Option
+C in that guide documents as harmful.
+
+gsd-addon's current script **does** `cd "$TARGET_DIR"` (`scripts/gsd-dispatch.sh:250`), which
+looks like a regression of that rule at first glance. It isn't — two things changed together
+that make it safe:
+
+1. **Dispatch mode changed from `--command` to freeform prompt** (documented in
+   `gsd-dispatch.sh:39-47`): the entire prompt is now built from `prompts/*.md` templates with
+   variable substitution and passed as literal text. There is no runtime command-definition
+   lookup, so cwd no longer needs to be the location of a command library.
+2. **The global OpenCode permission model changed from per-directory whitelisting to a blanket
+   allow.** Verified 2026-08-20: `~/.config/opencode/opencode.json` now contains
+   `"permission": "allow"` (no `external_directory` whitelist section at all), replacing the
+   granular `external_directory: {"/path/**": "allow"}` config the 2026-06-18 guide describes.
+   Cwd-dependent permission resolution is moot under this config.
+
+**Implication for Phase 7**: do not "fix" the `cd "$TARGET_DIR"` call by removing it — that
+would reintroduce a bug that was already solved for a different (now-obsolete) reason. If a
+future contributor rediscovers the old SOP and tries to restore "never cd," they need this
+context to know it no longer applies. 07-CONTEXT.md Decision 1 should carry a pointer back to
+this addendum.
+
+### A2: The triggering command was AI-generated, not a human typo
+
+The soapwavehealing incident report (`GSD-DISPATCH-ERROR-2026-08-19.md`) is signed "報告人:
+Claude Code Agent (Haiku 4.5)" — the malformed command
+(`gsd-dispatch --cwd . --plan "..." --target opencode`) was issued by an agent, not typed
+directly by the user. `--cwd-target` is a real flag in GSD Core's own executor-isolation
+dispatch mechanism (`gsd-core/workflows/execute-phase/steps/executor-isolation-dispatch.md:166`)
+— the calling agent most likely pattern-matched gsd-addon's `gsd-dispatch.sh` against GSD Core's
+internal dispatch vocabulary, which uses a superficially similar but incompatible CLI surface
+(`gsd-dispatch.sh` takes a single positional `<phase>` argument plus env vars; it has no `--cwd`,
+`--plan`, or `--target` flags at all).
+
+**Implication for Phase 7**: the validation and error-message work in Decisions 2, 3, and 6 is
+not only a UX nicety for humans — it is a guardrail against a class of error where the *caller*
+is itself an LLM prone to inventing plausible-looking but nonexistent flags. This changes two
+things about how that work should be scoped:
+
+- **Unknown-flag rejection is a gap not yet covered.** The locked PHASE-format regex (Decision
+  2) catches `--cwd` *only because* it happens to fail the `^[0-9]+(\.[0-9]+)?$` pattern — it
+  doesn't explicitly detect and name "you passed an unsupported flag." A dedicated check (`if
+  [[ "$1" == --* ]]`) that immediately reports "gsd-dispatch does not take flags as the first
+  argument" would fail faster and message more precisely than the generic PHASE-format error.
+- **Error message format should assume the reader may be an agent, not just a human.** Structured,
+  copy-pasteable examples (already decided in Decision 6) matter even more here — an agent
+  parsing stderr to self-correct benefits from a consistent, parseable "did you mean" line more
+  than a human would, who could stop and search docs. Prefer a stable, greppable prefix (e.g.
+  `HINT:`) over free-form prose.
+
+---
+
 ## Key Findings Summary
 
 | Finding | Impact | Action |
@@ -403,6 +472,8 @@ echo "✓ research complete ($FILE_COUNT files, $(du -sh "$TARGET_DIR/.planning/
 | **Logs go to wrong directory** | Users can't find dispatch logs | Redirect to TARGET_DIR |
 | **Error messages don't guide users** | High friction for cross-project dispatch | Add remediation steps to all errors |
 | **gsd-dispatch-debug exists** | Foundation for diagnostics | Add cross-project diagnostic mode |
+| **`cd "$TARGET_DIR"` is intentional, not a bug** | Solved by freeform-prompt + allow-all permission model (A1) | Do not revert; document why in CONTEXT |
+| **Triggering command was agent-generated, not human typo** | Validation must guard against LLM-invented flags, not just format slips (A2) | Add explicit unknown-flag rejection; make errors agent-parseable |
 
 ---
 

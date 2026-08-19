@@ -45,6 +45,19 @@ TARGET_DIR="${TARGET_DIR:-$_GSD_RUNTIME_ROOT}"
 
 **Backwards Compatibility**: TARGET_DIR env var still honored (Option B checks it first), so existing workflows continue working.
 
+**Addendum (2026-08-20) — do not restore the old "never cd" rule**: pre-gsd-addon (vault-era,
+before 2026-08-18), `gsd-dispatch.sh` had a hard rule *never* to `cd` into TARGET_DIR, because
+dispatch used `opencode run --command`, which resolves both the command library and the
+`.opencode.json` permission whitelist relative to cwd at launch — `cd`-ing away from vault broke
+both. gsd-addon's current script *does* `cd "$TARGET_DIR"` (`scripts/gsd-dispatch.sh:250`), and
+this is safe, not a regression: dispatch moved to self-contained freeform prompts (no runtime
+command-library lookup) and the global OpenCode permission model moved from per-directory
+whitelisting to a blanket `"permission": "allow"` (verified in
+`~/.config/opencode/opencode.json`, 2026-08-20). See 07-RESEARCH.md Addendum A1 for the full
+trace. If a future contributor rediscovers the old vault SOP and proposes removing the `cd`,
+they need this context first — removing it would reintroduce a fix for a problem that no longer
+exists while regressing the wave-2-5-style path resolution this phase is fixing.
+
 ---
 
 ### Decision 2: PHASE Format Validation
@@ -70,6 +83,23 @@ fi
 - ⚠️ Slightly stricter than before
 
 **Why Option B**: soapwavehealing Wave 4 failure shows that accepting invalid PHASE allows bad dispatch to proceed until executor stage. Early validation catches errors immediately with actionable guidance.
+
+**Addendum (2026-08-20) — the triggering command was AI-generated, not a human typo**: the
+soapwavehealing incident report is signed "報告人: Claude Code Agent (Haiku 4.5)" — the invalid
+`--cwd .  --plan "..." --target opencode` invocation was issued by an agent, not typed by hand.
+`--cwd-target` is a real flag in GSD Core's own executor-isolation dispatch mechanism
+(`gsd-core/workflows/execute-phase/steps/executor-isolation-dispatch.md:166`); the calling agent
+most likely pattern-matched `gsd-dispatch.sh`'s CLI against GSD Core's internal dispatch
+vocabulary, which looks similar but is a different, incompatible interface. See 07-RESEARCH.md
+Addendum A2. Two scope implications follow:
+
+- **Add an explicit unknown-flag check** ahead of the PHASE-format regex: `if [[ "$1" == --* ]]`
+  → fail immediately with "gsd-dispatch does not take flags as the first argument" rather than
+  letting the generic PHASE-format message fire (it currently only catches `--cwd` as a side
+  effect of failing the numeric regex, which is accurate but not maximally clear about *why*).
+- **Error messages should be written assuming the reader may be another LLM agent**, not only a
+  human. A stable, greppable prefix (e.g. `HINT:`) on remediation lines helps an agent
+  self-correct from stderr alone, same benefit Decision 6 already gives humans.
 
 ---
 
@@ -295,6 +325,15 @@ User sees:
 5. Error message enhancement (gsd-dispatch.sh, gsd-dispatch-chain.sh)
 6. Cross-project diagnostic mode (gsd-dispatch-debug.sh)
 7. Documentation updates (DEVELOPMENT-WORKFLOW.md)
+8. **Unknown-flag rejection** (gsd-dispatch.sh) — CONFIRMED 2026-08-20, part of Decision 2's
+   scope: if `$1` starts with `--`, fail immediately with a dedicated message ("gsd-dispatch
+   does not take flags as the first argument — usage: gsd-dispatch <phase> [model]") before the
+   PHASE-format regex even runs. Root cause: the soapwavehealing incident's malformed command
+   (`--cwd --plan --target`) was issued by an AI agent pattern-matching GSD Core's own
+   `--cwd-target` flag, not a human typo (see 07-RESEARCH.md Addendum A2) — this is a guardrail
+   against future agent-invented flags, not just format slips. Error text should use a stable,
+   greppable prefix (e.g. `HINT:`) so a calling agent can self-correct from stderr without
+   parsing prose.
 
 ### Deferred to Phase 8+ ⏳
 - Codex/Copilot dispatch support (multi-runtime extension)
