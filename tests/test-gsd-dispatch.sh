@@ -46,6 +46,9 @@ Text one.
 
 ### Phase 2: H3 Second Phase
 Text two.
+
+### Phase 6.2: H3 Wave Two
+Wave two text.
 EOF
 
 # Fixture B: H2-header ROADMAP (gsd-addon's own style)
@@ -140,6 +143,59 @@ for key in TARGET_DIR LOG_DIR PHASE MODE PHASE_SECTION_LINES; do
     pass "dry-run prints DRY_RUN: $key"
   else
     fail "dry-run missing DRY_RUN: $key"
+  fi
+done
+
+# --- (2) fail-fast input rejection (plan 07-01 Task 2) ---
+assert_fail_with_hint() {
+  # usage: assert_fail_with_hint <label> <args...> <optional_env_pairs...>
+  local label="$1"; shift
+  local out rc
+  out="$(env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" "$@" 2>&1)"
+  rc=$?
+  if [[ $rc -eq 0 ]]; then
+    fail "$label: expected non-zero exit, got 0"
+    return
+  fi
+  if printf '%s\n' "$out" | grep -q '^HINT:'; then
+    pass "$label: rejected with HINT: line (exit $rc)"
+  else
+    fail "$label: no HINT: line in output: $out"
+  fi
+}
+
+assert_fail_with_hint "--cwd flag" --cwd
+assert_fail_with_hint "--plan flag" --plan x
+assert_fail_with_hint "--target flag" --target opencode
+
+# non-numeric phase: must mention numeric format with examples 3 and 6.2
+OUT_BADPHASE="$(env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" abc 2>&1)"
+RC_BADPHASE=$?
+if [[ $RC_BADPHASE -ne 0 ]] \
+   && printf '%s\n' "$OUT_BADPHASE" | grep -q '3、6.2' \
+   && printf '%s\n' "$OUT_BADPHASE" | grep -q '^HINT:'; then
+  pass "non-numeric phase 'abc' rejected with format examples + HINT"
+else
+  fail "non-numeric phase 'abc': rc=$RC_BADPHASE output=$OUT_BADPHASE"
+fi
+
+# wave notation 6.2 passes the format gate and reaches the DRY_RUN block
+OUT_62="$(run_dry "$FIX_H3" 6.2)"
+RC_62=$?
+if [[ $RC_62 -eq 0 ]] && printf '%s\n' "$OUT_62" | grep -q '^DRY_RUN: PHASE=6.2'; then
+  pass "wave notation '6.2' passes format gate and reaches DRY_RUN"
+else
+  fail "wave notation '6.2': rc=$RC_62 output=$OUT_62"
+fi
+
+# --help / -h still exit 0 (ordering guard)
+for flag in --help -h; do
+  out_help="$(env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" "$flag" 2>&1)"
+  rc_help=$?
+  if [[ $rc_help -eq 0 ]] && printf '%s\n' "$out_help" | grep -q '用法'; then
+    pass "$flag still exits 0 and prints usage"
+  else
+    fail "$flag: rc=$rc_help output=$out_help"
   fi
 done
 

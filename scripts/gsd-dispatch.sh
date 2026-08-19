@@ -144,8 +144,24 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
+# ---- 旗標拒絕(最先執行):gsd-dispatch 的第一個參數只有 phase 數字,不接受任何旗標 ----
+# 防止 LLM 呼叫端把 GSD Core 的 --cwd/--plan/--target 等內部旗標 pattern-match 過來
+# (soapwavehealing 事件根因,見 07-RESEARCH.md Addendum A2)。
+if [[ "${1:-}" == --* ]]; then
+  echo "✗ FAIL: gsd-dispatch 不接受旗標作為第一個參數: $1"
+  echo "HINT: gsd-dispatch <phase> [model] — phase 是純數字 (例 3、6.2),不要用 --cwd/--plan/--target 之類旗標"
+  exit 1
+fi
+
 if [[ -z "$PHASE" ]]; then
   show_usage
+  exit 1
+fi
+
+# ---- PHASE 格式驗證:只接受數字或 wave 記號(例 3、6.2)----
+if [[ ! "$PHASE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "✗ FAIL: PHASE 必須是數字 (例: 3、6.2),得到: $PHASE"
+  echo "HINT: gsd-dispatch 3   或   TARGET_DIR=/path gsd-dispatch 3"
   exit 1
 fi
 
