@@ -185,6 +185,13 @@
 
 **背景**: gsd-addon 是業界第一個實現跨運行時派工的系統（Claude Code → OpenCode）。soapwavehealing Phase 3 Wave 2-5 派工失敗案例顯示跨項目派工有嚴重缺陷。Phase 7 改進派工系統的容錯性，使 soapwavehealing 無需手動設置 TARGET_DIR 即可成功。
 
+**Plans:** 4 plans（tracer-first，3 waves）
+
+- [ ] 07-01-PLAN.md — gsd-dispatch.sh 核心加固（git-root 自動檢測、PHASE/旗標驗證、前置檢查、日誌落地 TARGET_DIR）[Wave 1, tracer]
+- [ ] 07-02-PLAN.md — gsd-dispatch-chain.sh 輸出驗證增強（檔案計數/大小 + 診斷提示）[Wave 2]
+- [ ] 07-03-PLAN.md — gsd-dispatch-debug.sh cross-project 診斷模式 + 日誌路徑對齊 [Wave 2]
+- [ ] 07-04-PLAN.md — 文檔 + E2E 測試（soapwavehealing）+ 人工驗證檢查點 [Wave 3]
+
 ### 任務清單
 
 #### 7.1 項目根目錄自動檢測
