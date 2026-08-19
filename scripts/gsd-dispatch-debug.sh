@@ -50,7 +50,8 @@ mode_status() {
   fi
 
   # 檢查最新 log
-  LATEST_LOG=$(ls -t ~/.claude/gsd-addon/.planning/soldier-logs/phase-*.log 2>/dev/null | head -1)
+  _TD="${TARGET_DIR:-$HOME/.claude/gsd-addon}"
+  LATEST_LOG=$(ls -t "$_TD/.planning/soldier-logs"/phase-*.log 2>/dev/null | head -1)
   if [[ -n "$LATEST_LOG" ]]; then
     echo ""
     echo -e "${BOLD}最新派工日誌：${RESET}"
@@ -177,7 +178,8 @@ mode_logs() {
   echo -e "${BOLD}派工日誌${RESET}"
   echo ""
 
-  LOG_DIR="$HOME/.claude/gsd-addon/.planning/soldier-logs"
+  _TD="${TARGET_DIR:-$HOME/.claude/gsd-addon}"
+  LOG_DIR="$_TD/.planning/soldier-logs"
 
   if [[ ! -d "$LOG_DIR" ]]; then
     log_error "Log 目錄不存在：$LOG_DIR"
@@ -273,6 +275,84 @@ mode_check_env() {
 }
 
 # ─────────────────────────────────────────────────────────────
+# 模式：cross-project — 跨專案派工診斷檢查
+# ─────────────────────────────────────────────────────────────
+
+mode_cross_project() {
+  local phase="${1:-}"
+  echo -e "${BOLD}跨專案派工診斷${RESET}"
+  echo ""
+
+  # 與 gsd-dispatch.sh 一致的路徑解析：RUNTIME_DIR > TARGET_DIR > git 根目錄 > pwd
+  local resolved_root td git_root FAILED=0
+  resolved_root="${RUNTIME_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+  td="${TARGET_DIR:-$resolved_root}"
+
+  # (1) TARGET_DIR 環境變數
+  if [[ -n "${TARGET_DIR:-}" ]]; then
+    log_info "TARGET_DIR 已設定：$TARGET_DIR（優先使用）"
+  else
+    log_info "TARGET_DIR 未設定——將自動偵測 git 根目錄"
+  fi
+
+  # (2) git 倉庫根目錄
+  git_root="$(git -C "$td" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [[ -n "$git_root" ]]; then
+    log_success "git 根目錄：$git_root"
+  else
+    log_warning "$td 不是 git 倉庫（僅影響 git diff 驗收）"
+  fi
+
+  # (3) .planning/ROADMAP.md 存在
+  if [[ -f "$td/.planning/ROADMAP.md" ]]; then
+    log_success ".planning/ROADMAP.md：$td/.planning/ROADMAP.md"
+  else
+    log_error "缺少 .planning/ROADMAP.md：$td"
+    FAILED=1
+  fi
+
+  # (4) PHASE 對應(僅在給定 PHASE 參數時執行,匹配與 gsd-dispatch.sh 相同的雙標題規則)
+  if [[ -n "$phase" ]]; then
+    if [[ -f "$td/.planning/ROADMAP.md" ]] \
+       && grep -E "^##+ Phase ${phase}[:.]" "$td/.planning/ROADMAP.md" >/dev/null 2>&1; then
+      log_success "Phase $phase 有定義於 ROADMAP"
+    else
+      log_error "Phase $phase 未定義於 $td/.planning/ROADMAP.md"
+      FAILED=1
+    fi
+  else
+    log_info "未提供 PHASE 參數,跳過 phase 對應檢查（可執行 gsd-dispatch-debug cross-project 3 指定 phase）"
+  fi
+
+  # (5) 日誌目錄可存取性
+  if [[ -d "$td/.planning/soldier-logs" ]]; then
+    if [[ -w "$td/.planning/soldier-logs" ]]; then
+      log_success "日誌目錄可寫入：$td/.planning/soldier-logs"
+    else
+      log_error "日誌目錄不可寫入：$td/.planning/soldier-logs"
+      FAILED=1
+    fi
+  else
+    log_warning "日誌目錄不存在（首次派工時會自動建立）：$td/.planning/soldier-logs"
+  fi
+
+  echo ""
+  echo -e "${BOLD}建議：${RESET}"
+  if [[ $FAILED -eq 1 ]]; then
+    echo "  HINT: TARGET_DIR=/path/to/project gsd-dispatch ${phase:-<phase>}"
+    echo "  HINT: 或確認你在正確的專案目錄內執行（會自動偵測 git 根目錄）"
+    echo "  HINT: gsd-dispatch-debug check-env 檢查環境變數"
+  else
+    echo "  沒有需要修復的項目,可以直接派工："
+    echo "    gsd-dispatch ${phase:-<phase>}"
+  fi
+  echo ""
+
+  [[ $FAILED -eq 1 ]] && return 1
+  return 0
+}
+
+# ─────────────────────────────────────────────────────────────
 # 模式：diagnose — 全面診斷
 # ─────────────────────────────────────────────────────────────
 
@@ -308,6 +388,7 @@ mode_diagnose() {
   echo "  1. 派工卡頓 → 查看 MODE=execute 是否有已知限制（Layer 5 問題）"
   echo "  2. 文件未找到 → 檢查 install 完整性"
   echo "  3. RETRY 不工作 → 檢查 gsd-dispatch 全局命令中的路由邏輯"
+  echo "  4. 跨專案派工失敗 → gsd-dispatch-debug cross-project &lt;phase&gt;"
   echo ""
 }
 
@@ -333,26 +414,31 @@ case "$MODE" in
   check-env)
     mode_check_env
     ;;
+  cross-project)
+    mode_cross_project "${2:-}"
+    ;;
   diagnose)
     mode_diagnose
     ;;
   *)
     echo -e "${BOLD}GSD Dispatch Debug Tool${RESET}"
     echo ""
-    echo "用法：gsd-dispatch-debug.sh [mode]"
+    echo "用法：gsd-dispatch-debug.sh [mode] [options]"
     echo ""
     echo "模式："
-    echo "  status      — 派工進程和最後狀態"
-    echo "  install     — 驗證安裝完整性"
-    echo "  retry       — RETRY 邏輯檢查"
-    echo "  logs        — 查看最新 log"
-    echo "  check-env   — 環境變數和 PATH 檢查"
-    echo "  diagnose    — 全面診斷（預設）"
+    echo "  status        — 派工進程和最後狀態"
+    echo "  install       — 驗證安裝完整性"
+    echo "  retry         — RETRY 邏輯檢查"
+    echo "  logs          — 查看最新 log"
+    echo "  check-env     — 環境變數和 PATH 檢查"
+    echo "  cross-project — 跨專案派工診斷檢查（可指定 phase）"
+    echo "  diagnose      — 全面診斷（預設）"
     echo ""
     echo "例子："
     echo "  gsd-dispatch-debug.sh                # 全面診斷"
     echo "  gsd-dispatch-debug.sh status         # 派工狀態"
     echo "  gsd-dispatch-debug.sh logs           # 查看日誌"
+    echo "  gsd-dispatch-debug.sh cross-project 3 # 跨專案診斷（檢查 Phase 3）"
     echo ""
     exit 1
     ;;
