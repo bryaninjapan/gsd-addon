@@ -408,7 +408,7 @@ ERROR: err_13bbe49a: Unexpected server error
 
 **排查**:
 ```bash
-# 1. 查看 log
+# 1. 查看 log（跨專案派工時請用 TARGET_DIR 指到被派工專案）
 tail -100 ~/.claude/gsd-addon/.planning/soldier-logs/phase-*.log
 
 # 2. 啟用重試
@@ -445,7 +445,7 @@ bash ~/Documents/gsd-addon/install.sh
 **排查**:
 ```bash
 # 1. 檢查 OpenCode 伺服器狀態
-# 2. 查看 log 最後部分看是否卡在某個操作
+# 2. 查看 log 最後部分看是否卡在某個操作（跨專案時用 TARGET_DIR 指到目標專案）
 tail -50 ~/.claude/gsd-addon/.planning/soldier-logs/phase-*.log | grep -A5 "超時\|timeout"
 
 # 3. 使用 RETRY=true 重試
@@ -454,23 +454,33 @@ RETRY=true gsd-dispatch <phase>
 
 ### 如何排查 Log 檔案
 
-派工的完整執行記錄存放在 log 檔案中：
+派工的完整執行記錄存放在 log 檔案中。
+
+**Log 檔案位置**：
+
+- **本地派工**（gsd-addon 自己）：
+  ```
+  ~/.claude/gsd-addon/.planning/soldier-logs/phase-N-YYYYMMDD-HHMMSS.log
+  ```
+- **跨專案派工**（Phase 7 起）：log 一律落在「被派工專案」底下：
+  ```
+  <TARGET_DIR>/.planning/soldier-logs/phase-N-YYYYMMDD-HHMMSS.log
+  ```
+  例：從 soapwavehealing 派工，log 會在 `soapwavehealing/.planning/soldier-logs/`，而不是 gsd-addon。
 
 ```bash
-# 查看最新 log
+# 查看最新 log（本地）
 LATEST_LOG=$(ls -t ~/.claude/gsd-addon/.planning/soldier-logs/phase-*.log | head -1)
 tail -100 "$LATEST_LOG"
 
-# 搜尋特定錯誤
+# 查看特定專案的跨專案 log
+TARGET_DIR=/path/to/project gsd-dispatch-debug logs
+
+# 搜尋特定錯誤（跨專案時先用 TARGET_DIR 指到目標專案）
 grep -n "ERROR\|err_\|timeout\|permission" "$LATEST_LOG"
 
 # 查看特定 phase 的 log
-ls -lh ~/.claude/gsd-addon/.planning/soldier-logs/phase-<N>-*.log
-```
-
-**Log 檔案位置**:
-```
-~/.claude/gsd-addon/.planning/soldier-logs/phase-N-YYYYMMDD-HHMMSS.log
+ls -lh "$(printf '%s' "${TARGET_DIR:-$HOME/.claude/gsd-addon}/.planning/soldier-logs/phase-<N>-*.log")"
 ```
 
 ### 最佳實踐
@@ -490,6 +500,77 @@ ls -lh ~/.claude/gsd-addon/.planning/soldier-logs/phase-<N>-*.log
 ---
 
 **派工失敗時：先查 log → 判斷失敗類型 → 決定是否重試**
+
+---
+
+## 跨專案派工（自動偵測專案根目錄）
+
+自 Phase 7 起，`gsd-dispatch` 不再固定在 gsd-addon 自己的目錄解析目標專案，而是自動偵測「被派工專案」的根目錄。soapwavehealing Wave 2-5 派工失敗（0-byte 靜默輸出）的根因，就是目標專案被錯誤解析到 gsd-addon——現在用與 GSD Core 相同的模式解決。
+
+### 目標專案解析順位
+
+```
+RUNTIME_DIR (環境變數,最高優先)
+    > TARGET_DIR (環境變數,次高)
+    > git 根目錄  git rev-parse --show-toplevel（從目前目錄往上游找）
+    > pwd（最後手段,非 git 目錄時）
+```
+
+- **從 GSD 專案內執行時,不需要再設 TARGET_DIR**：直接 `cd /path/to/project` 再 `gsd-dispatch 3` 就會自動指到該專案。
+- **TARGET_DIR 仍然優先**：`TARGET_DIR=/other/project gsd-dispatch 3` 會無條件使用 `/other/project`（向後相容,既有工作流不變）。
+
+### 前置驗證（fail-fast）
+
+派工前會先檢查以下項目，一項不過就立即停止，**不會**進入 opencode（省下每次 100+ 秒的失敗派工）：
+
+1. 第一個參數不能是旗標（`--cwd` / `--plan` / `--target` 等）→ 拒絕
+2. PHASE 必須是數字（支援 wave 記號，例如 `3`、`6.2`）→ 拒絕
+3. 目標專案必須存在且是目錄
+4. 目標專案必須有 `.planning/ROADMAP.md`（GSD 專案）→ 拒絕
+5. PHASE 必須有定義在目標 ROADMAP 中（H2 `## Phase N:` 或 H3 `### Phase N:` 皆可）→ 拒絕並列出可用 phase
+
+所有錯誤訊息都附一行以 `HINT:` 開頭的修復建議——這是穩定的、可 grep 的標記，人類與 AI 呼叫端都能直接照做。
+
+範例（錯誤訊息）：
+```text
+✗ FAIL: gsd-dispatch 不接受旗標作為第一個參數: --cwd
+HINT: gsd-dispatch <phase> [model] — phase 是純數字 (例 3、6.2),不要用 --cwd/--plan/--target 之類旗標
+
+✗ FAIL: Phase 99 不在 ROADMAP 中: /path/to/project/.planning/ROADMAP.md
+HINT: 可用的 phase: 1 2 3
+```
+
+### 日誌位置
+
+Phase 7 起，派工 log 落在**被派工專案**底下（見上方「Log 檔案位置」）：
+
+```
+<TARGET_DIR>/.planning/soldier-logs/phase-N-YYYYMMDD-HHMMSS.log
+```
+
+跨專案派工後，照慣例人類會去目標專案找 log：`ls <TARGET_DIR>/.planning/soldier-logs/`。
+
+### 診斷
+
+跨專案派工失敗時，第一站工具是 `gsd-dispatch-debug cross-project [phase]`，它會走一遍唯讀檢查清單：TARGET_DIR 環境變數、git 根目錄、ROADMAP 存在、PHASE 對應、日誌目錄可存取性，並在失敗項目附 `HINT:` 建議。
+
+```bash
+cd /path/to/project && gsd-dispatch-debug cross-project 3
+TARGET_DIR=/path/to/project gsd-dispatch-debug logs   # 查看該專案的 log
+```
+
+### 驗證解析（不實際派工）
+
+`DISPATCH_DRY_RUN=1` 會跑完整解析+驗證後印出解析結果並退出，不會呼叫 opencode、不會建立任何目錄——適合確認解析結果：
+
+```bash
+cd /path/to/project && DISPATCH_DRY_RUN=1 gsd-dispatch 3
+# DRY_RUN: TARGET_DIR=/path/to/project
+# DRY_RUN: LOG_DIR=/path/to/project/.planning/soldier-logs
+# DRY_RUN: PHASE=3
+# DRY_RUN: MODE=execute
+# DRY_RUN: PHASE_SECTION_LINES=12
+```
 
 ---
 
@@ -558,8 +639,8 @@ TARGET_DIR=/Users/bryan/Documents/soapwavehealing \
 # 2. 單獨執行失敗的 mode 進行診斷
 MODE=plan TARGET_DIR=/path gsd-dispatch.sh 3
 
-# 3. 檢查 log 並根據錯誤類型決定是否重試
-LATEST_LOG=$(ls -t ~/.claude/gsd-addon/.planning/soldier-logs/phase-*.log | head -1)
+# 3. 檢查 log 並根據錯誤類型決定是否重試（跨專案時用 TARGET_DIR 指到目標專案）
+LATEST_LOG=$(ls -t "${TARGET_DIR:-$HOME/.claude/gsd-addon}/.planning/soldier-logs"/phase-*.log | head -1)
 tail -50 "$LATEST_LOG"
 
 # 4. 若為暫時性錯誤（timeout、server error），用 RETRY 重試
@@ -575,8 +656,8 @@ RETRY=true gsd-dispatch-chain.sh 3
     2. 或手動分開執行 check，給予足夠時間（3600s）
 
 - **TARGET_DIR 驗證**：
-  - 必須確保 TARGET_DIR 包含 `.planning` 目錄
-  - 若路徑錯誤，派工鏈會立即停止並報告
+  - 必須確保 TARGET_DIR 包含 `.planning/ROADMAP.md`
+  - 若路徑錯誤，派工鏈會立即停止並報告（並提示 `gsd-dispatch-debug cross-project`）
 
 ### 更新派工鏈
 
