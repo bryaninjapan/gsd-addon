@@ -73,26 +73,41 @@ for mode in research plan check; do
     research)
       if ! ls "$TARGET_DIR/.planning/phases/$PHASE"/*-RESEARCH.md 2>/dev/null | grep -q .; then
         echo -e "${RED}✗ RESEARCH.md 未產出（位置：$TARGET_DIR/.planning/phases/$PHASE/*-RESEARCH.md）${RESET}"
+        echo -e "${YELLOW}診斷下一步:${RESET}"
+        echo "  HINT: gsd-dispatch-debug logs 查看派工日誌"
+        echo "  HINT: gsd-dispatch-debug check-env 確認 TARGET_DIR/環境變數"
+        echo "  HINT: gsd-dispatch-debug diagnose 完整診斷"
         exit 1
       fi
       FILE_COUNT=$(ls "$TARGET_DIR/.planning/phases/$PHASE"/*-RESEARCH.md 2>/dev/null | wc -l)
-      echo -e "${GREEN}✓ research 完成（$FILE_COUNT 個 RESEARCH.md）${RESET}"
+      TOTAL_SIZE=$(du -ch "$TARGET_DIR/.planning/phases/$PHASE"/*-RESEARCH.md 2>/dev/null | tail -1 | cut -f1)
+      echo -e "${GREEN}✓ research 完成（$FILE_COUNT 個檔案, $TOTAL_SIZE）${RESET}"
       ;;
     plan)
       if ! ls "$TARGET_DIR/.planning/phases/$PHASE"/*-PLAN.md 2>/dev/null | grep -q .; then
         echo -e "${RED}✗ PLAN.md 未產出（位置：$TARGET_DIR/.planning/phases/$PHASE/*-PLAN.md）${RESET}"
+        echo -e "${YELLOW}診斷下一步:${RESET}"
+        echo "  HINT: gsd-dispatch-debug logs 查看派工日誌"
+        echo "  HINT: gsd-dispatch-debug check-env 確認 TARGET_DIR/環境變數"
+        echo "  HINT: gsd-dispatch-debug diagnose 完整診斷"
         exit 1
       fi
       FILE_COUNT=$(ls "$TARGET_DIR/.planning/phases/$PHASE"/*-PLAN.md 2>/dev/null | wc -l)
-      echo -e "${GREEN}✓ plan 完成（$FILE_COUNT 個 PLAN.md）${RESET}"
+      TOTAL_SIZE=$(du -ch "$TARGET_DIR/.planning/phases/$PHASE"/*-PLAN.md 2>/dev/null | tail -1 | cut -f1)
+      echo -e "${GREEN}✓ plan 完成（$FILE_COUNT 個檔案, $TOTAL_SIZE）${RESET}"
       ;;
     check)
       if ! ls "$TARGET_DIR/.planning/phases/$PHASE"/*-PLAN-CHECK.md 2>/dev/null | grep -q .; then
         echo -e "${RED}✗ PLAN-CHECK.md 未產出（位置：$TARGET_DIR/.planning/phases/$PHASE/*-PLAN-CHECK.md）${RESET}"
+        echo -e "${YELLOW}診斷下一步:${RESET}"
+        echo "  HINT: gsd-dispatch-debug logs 查看派工日誌"
+        echo "  HINT: gsd-dispatch-debug check-env 確認 TARGET_DIR/環境變數"
+        echo "  HINT: gsd-dispatch-debug diagnose 完整診斷"
         exit 1
       fi
       FILE_COUNT=$(ls "$TARGET_DIR/.planning/phases/$PHASE"/*-PLAN-CHECK.md 2>/dev/null | wc -l)
-      echo -e "${GREEN}✓ check 完成（$FILE_COUNT 個 PLAN-CHECK.md）${RESET}"
+      TOTAL_SIZE=$(du -ch "$TARGET_DIR/.planning/phases/$PHASE"/*-PLAN-CHECK.md 2>/dev/null | tail -1 | cut -f1)
+      echo -e "${GREEN}✓ check 完成（$FILE_COUNT 個檔案, $TOTAL_SIZE）${RESET}"
       ;;
   esac
 
