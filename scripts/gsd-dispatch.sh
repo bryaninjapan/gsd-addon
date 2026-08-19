@@ -21,7 +21,9 @@
 #   MODEL    士兵模型(預設 opencode-go/deepseek-v4-flash)
 #   VARIANT  reasoning effort:high / max / minimal(預設 high)
 #   SERVER_URL  共享 server URL(設了就 attach)
-#   TARGET_DIR  跨專案派工的目標專案(預設=PROJECT_DIR)
+#   TARGET_DIR  跨專案派工的目標專案(預設=自動偵測:git 根目錄)
+#   RUNTIME_DIR  專案根目錄覆寫(最高優先順位,與 GSD Core 一致)
+#   DISPATCH_DRY_RUN  非空時僅解析+驗證,印出 DRY_RUN 區塊後退出(不派工)
 #
 # 範例:
 #   ./scripts/gsd-dispatch.sh 7
@@ -90,11 +92,14 @@ case "$VARIANT" in
 esac
 MODE="${MODE:-execute}"  # research | plan | execute
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# 跨專案派工:被執行 phase 的目標專案(預設=派工方自己=vault)
-TARGET_DIR="${TARGET_DIR:-$PROJECT_DIR}"
+# 跨專案派工:被執行 phase 的目標專案(預設=自動偵測)
+# 解析順位(與 GSD Core 一致): TARGET_DIR(env) > RUNTIME_DIR > git 根目錄 > pwd
+_GSD_RUNTIME_ROOT="${RUNTIME_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+TARGET_DIR="${TARGET_DIR:-$_GSD_RUNTIME_ROOT}"
 # 共享 server:設了就 attach,session 對使用者 TUI 可見(脫離 cwd 分群)
 SERVER_URL="${SERVER_URL:-}"
-LOG_DIR="${PROJECT_DIR}/.planning/soldier-logs"
+# 日誌一律落在被派工專案(TARGET_DIR)底下,跨專案派工時使用者能在自己專案看到 log
+LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
 LOG_FILE="${LOG_DIR}/phase-${PHASE}-$(date +%Y%m%d-%H%M%S).log"
 PROMPTS_DIR="${PROJECT_DIR}/prompts"
 
@@ -144,10 +149,12 @@ if [[ -z "$PHASE" ]]; then
   exit 1
 fi
 
-mkdir -p "$LOG_DIR"
-
-# ---- 從 TARGET_DIR/.planning/ROADMAP.md 動態擷取「### Phase N」段落 ----
-# 擷取範圍:從符合 "### Phase <PHASE>[:.]" 的標題開始,到下一個 "### Phase " 標題(不含)為止。
+# ---- 從 TARGET_DIR/.planning/ROADMAP.md 動態擷取「## Phase N」段落 ----
+# 擷取範圍:從符合 "^##+ Phase <PHASE>[:.]" 的標題(H2 或 H3 皆可)開始,到下一個
+# "^##+ Phase " 標題(不含)為止。soapwavehealing 等 GSD-standard ROADMAP 用 H3
+# 「### Phase N:」,gsd-addon 自己的 ROADMAP 用 H2「## Phase N:」,兩者都必須匹配,
+# 否則本地自派工會回傳空段落(soapwavehealing Wave 2-5 失敗主因之一)。
+# [:. 錨定後綴,避免 Phase 3 同時匹配到 Phase 30。
 extract_phase_section() {
   local roadmap="${TARGET_DIR}/.planning/ROADMAP.md"
   if [[ ! -f "$roadmap" ]]; then
@@ -156,8 +163,8 @@ extract_phase_section() {
   fi
   awk -v phase="$PHASE" '
     BEGIN { found=0 }
-    $0 == "### Phase " phase ":" || $0 == "### Phase " phase "." { found=1; print; next }
-    found && /^### Phase / { exit }
+    $0 ~ "^##+ Phase " phase "[:.]" { found=1; print; next }
+    found && /^##+ Phase / { exit }
     found { print }
   ' "$roadmap"
 }
@@ -203,6 +210,24 @@ fi
 # 現在派工一律 cd 進 TARGET_DIR 執行(見下方 opencode run),TARGET_DIR 底下
 # 的檔案對士兵來說就是 cwd 內的檔案,不再需要外部目錄白名單,故跳過此檢查。
 
+# ---- 解析目標專案的 phase 段落(前置檢查與 DISPATCH_DRY_RUN 共用) ----
+PHASE_SECTION="$(extract_phase_section)"
+
+# ---- DISPATCH_DRY_RUN:解析驗證模式 ----
+# 設定 DISPATCH_DRY_RUN 時,跑完整解析+前置驗證,印出 DRY_RUN 區塊後 exit 0——不建立
+# 任何目錄、不呼叫 opencode。供測試與解析驗證使用(預設行為不變,D-08)。
+if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
+  echo "DRY_RUN: TARGET_DIR=$TARGET_DIR"
+  echo "DRY_RUN: LOG_DIR=$LOG_DIR"
+  echo "DRY_RUN: PHASE=$PHASE"
+  echo "DRY_RUN: MODE=$MODE"
+  echo "DRY_RUN: PHASE_SECTION_LINES=$(printf '%s\n' "$PHASE_SECTION" | grep -c '')"
+  exit 0
+fi
+
+# 前置檢查通過後才建立日誌目錄(避免在無效 TARGET_DIR 下誤建 .planning/soldier-logs)
+mkdir -p "$LOG_DIR"
+
 # ---- 派工前快照(供軍師事後比對) ----
 GIT_BEFORE="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
 
@@ -225,7 +250,6 @@ echo ""
 # 就是專案內的真實檔案,不需要 opencode.json 的跨目錄白名單,也不依賴
 # --command 解析(該機制在 TARGET_DIR 沒有 .opencode/command 時常常失敗)。
 
-PHASE_SECTION="$(extract_phase_section)"
 TODAY="$(date +%Y-%m-%d)"
 FULL_PROMPT="$(build_prompt "$PROMPT_TEMPLATE" "$PHASE" "$TARGET_DIR" "$TODAY" "$PHASE_SECTION")"
 
