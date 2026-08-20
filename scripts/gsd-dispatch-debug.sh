@@ -94,13 +94,21 @@ mode_install() {
     fi
   done
 
-  # 檢查 prompts
+  # 檢查 prompts：依名稱逐一驗證 gsd-dispatch.sh 可派工的每個 mode 範本，
+  # 不再用會過時的數字門檻（舊的 -ge 5 在 7 個範本時就已失真,8 個時更失真）。
   echo ""
-  PROMPT_COUNT=$(ls "$GSD_ADDON_HOME/prompts"/*.md 2>/dev/null | wc -l)
-  if [[ $PROMPT_COUNT -ge 5 ]]; then
-    log_success "Prompts 目錄（$PROMPT_COUNT 個範本）"
+  REQUIRED_PROMPTS=(research plan check revise execute code-review verify pattern-map)
+  MISSING_PROMPTS=()
+  for mode in "${REQUIRED_PROMPTS[@]}"; do
+    if [[ ! -f "$GSD_ADDON_HOME/prompts/$mode.md" ]]; then
+      MISSING_PROMPTS+=("$mode.md")
+    fi
+  done
+  PROMPT_COUNT=$(ls "$GSD_ADDON_HOME/prompts"/*.md 2>/dev/null | wc -l | tr -d ' ')
+  if [[ ${#MISSING_PROMPTS[@]} -eq 0 ]]; then
+    log_success "Prompts 目錄（$PROMPT_COUNT 個範本，必要 ${#REQUIRED_PROMPTS[@]} 個全部齊全）"
   else
-    log_error "Prompts 不完整（僅 $PROMPT_COUNT 個，需要 5 個）"
+    log_error "Prompts 不完整（$PROMPT_COUNT 個）：缺少 ${MISSING_PROMPTS[*]:-}"
   fi
 
   # 檢查全局命令

@@ -79,6 +79,25 @@ else
   fail "default diagnose missing cross-project: $OUT_5"
 fi
 
+# --- (5) by-name prompt verification (plan 08-01 Task 3) ---
+# complete install: run the repo installer into a throwaway prefix, discard output
+GSD_ADDON_HOME="$TMPDIR_FIXTURES/addon" BIN_DIR="$TMPDIR_FIXTURES/bin" bash "$REPO_ROOT/install.sh" >/dev/null 2>&1 || true
+OUT_INSTALL="$(GSD_ADDON_HOME="$TMPDIR_FIXTURES/addon" bash "$SCRIPT" install || true)"
+if printf '%s\n' "$OUT_INSTALL" | grep -q '必要 8 個全部齊全'; then
+  pass "install reports all 8 required prompt templates present"
+else
+  fail "install prompt-completeness: $OUT_INSTALL"
+fi
+
+# after deleting pattern-map.md, the same check names it as missing
+rm -f "$TMPDIR_FIXTURES/addon/prompts/pattern-map.md"
+OUT_MISSING_PM="$(GSD_ADDON_HOME="$TMPDIR_FIXTURES/addon" bash "$SCRIPT" install || true)"
+if printf '%s\n' "$OUT_MISSING_PM" | grep -q 'pattern-map.md'; then
+  pass "install names pattern-map.md as missing after deletion"
+else
+  fail "install missing-template detection: $OUT_MISSING_PM"
+fi
+
 echo ""
 echo "── 結果: $PASS_COUNT PASS / $FAIL_COUNT FAIL ──────────────"
 if [[ $FAIL_COUNT -gt 0 ]]; then
