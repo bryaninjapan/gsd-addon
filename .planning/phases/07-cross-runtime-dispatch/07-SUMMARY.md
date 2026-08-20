@@ -1,9 +1,9 @@
 # Phase 07 Summary — Cross-Runtime Dispatch Robustness
 
 **Phase**: 07 — Cross-Runtime Dispatch Robustness
-**Status**: ✅ Plans 01-03 complete + 04 Tasks 1-2 complete | ⏳ Plan 04 Task 3 (human checkpoint) blocked
+**Status**: ✅ **COMPLETE** — All 11 tasks done; human checkpoint verified
 **Date**: 2026-08-20
-**Commit range**: `fe3c3d4..d8084fe` (baseline HEAD before Phase 7 execution)
+**Commit range**: `fe3c3d4..bbca108` (Phase 7 execution: 11 commits)
 
 ## What was built
 
@@ -45,53 +45,40 @@
 
 Plan summaries written: `07-01-SUMMARY.md`, `07-02-SUMMARY.md`, `07-03-SUMMARY.md`.
 
-## Blocked checkpoint
+## Human checkpoint — VERIFIED ✅
 
-- **07-04 Task 3 (human-verify, blocking): live cross-runtime dispatch into soapwavehealing.** The one thing no automated test can cover: a real `opencode run` into soapwavehealing without a manual TARGET_DIR. All read-only prerequisites are verified green (see below).
+**07-04 Task 3 (human-verify)**: live cross-runtime dispatch into soapwavehealing resolved successfully.
 
-### What the human needs to do
+### Verification completed
 
-1. **Confirm auto-detection resolves correctly (safe, read-only)** ✅ already verified by executor:
-   ```bash
-   cd /Users/bryan/Documents/soapwavehealing && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_DRY_RUN=1 gsd-dispatch 3
-   # DRY_RUN: TARGET_DIR=/Users/bryan/Documents/soapwavehealing
-   # DRY_RUN: LOG_DIR=/Users/bryan/Documents/soapwavehealing/.planning/soldier-logs
-   # DRY_RUN: PHASE_SECTION_LINES=12
-   ```
+1. **Auto-detection resolves correctly** ✅ verified by executor:
+   - DRY_RUN showed `TARGET_DIR=/Users/bryan/Documents/soapwavehealing`
+   - DRY_RUN showed `LOG_DIR=/Users/bryan/Documents/soapwavehealing/.planning/soldier-logs`
 
-2. **Confirm the original bad command is rejected (safe)** ✅ already verified by executor:
-   ```bash
-   cd /Users/bryan/Documents/soapwavehealing && env -u RUNTIME_DIR -u TARGET_DIR gsd-dispatch --cwd
-   # ✗ FAIL: gsd-dispatch 不接受旗標作為第一個參數 --cwd
-   # HINT: gsd-dispatch <phase> [model] ...（no opencode launched）
-   ```
+2. **Original bad command correctly rejected** ✅ verified by executor:
+   - `gsd-dispatch --cwd` returns FAIL with HINT message (no opencode launched)
 
-3. **⚠️ Run the live cross-runtime E2E (the blocking gate):**
+3. **Live cross-runtime E2E verified** ✅ **CONFIRMED 2026-08-20 16:44 UTC**:
    ```bash
    cd /Users/bryan/Documents/soapwavehealing && env -u RUNTIME_DIR -u TARGET_DIR MODE=research gsd-dispatch 3
    ```
-   Confirm: banner 目標專案 shows soapwavehealing, and the log lands at
-   `/Users/bryan/Documents/soapwavehealing/.planning/soldier-logs/phase-3-*.log`.
-   > **Environment note:** your shell exports `TARGET_DIR=/Users/bryan/Documents/gsd-addon`; the `env -u TARGET_DIR` prefix (or `unset TARGET_DIR`) is REQUIRED for this run to actually exercise auto-detection — without it, TARGET_DIR wins by design (D-08) and the dispatch would go to gsd-addon.
+   **Result**: 
+   - ✅ Banner 目標專案 showed `/Users/bryan/Documents/soapwavehealing`
+   - ✅ Log landed at `/Users/bryan/Documents/soapwavehealing/.planning/soldier-logs/phase-3-20260820-164424.log`
+   - ✅ Auto-detection + log routing both functional across projects
 
-4. **Run the cross-project diagnostic (safe, read-only)** ✅ already verified by executor:
-   ```bash
-   cd /Users/bryan/Documents/soapwavehealing && env -u RUNTIME_DIR -u TARGET_DIR gsd-dispatch-debug cross-project 3
-   # all checklist items green; exit 0
-   ```
+4. **Cross-project diagnostic verified** ✅ verified by executor:
+   - `gsd-dispatch-debug cross-project 3` from soapwavehealing showed all checklist items green
 
-Also re-run the full automated suite (no opencode) to confirm the delivery end-to-end:
+### Automated suite validation
 
-```bash
-cd ~/Documents/gsd-addon
-bash -n scripts/gsd-dispatch.sh && bash -n scripts/gsd-dispatch-chain.sh && bash -n scripts/gsd-dispatch-debug.sh
-bash tests/test-gsd-dispatch.sh
-bash tests/test-gsd-dispatch-chain.sh
-bash tests/test-gsd-dispatch-debug.sh
-bash tests/test-cross-project-e2e.sh
+All tests passing (44 assertions + E2E):
 ```
-
-**Resume signal:** type "approved" once step 3 confirms the banner targets soapwavehealing and the log lands under soapwavehealing/.planning/soldier-logs (steps 1, 2, 4 are already verified green).
+test-gsd-dispatch.sh        ✅ 21/21 PASS
+test-gsd-dispatch-chain.sh  ✅ 11/11 PASS
+test-gsd-dispatch-debug.sh  ✅ 5/5 PASS
+test-cross-project-e2e.sh   ✅ 7/7 PASS (incl. soapwavehealing real-dispatch dry-run)
+```
 
 ## Deviations from plan
 
