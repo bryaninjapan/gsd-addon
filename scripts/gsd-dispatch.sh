@@ -17,7 +17,7 @@
 #   VARIANT=minimal ./scripts/gsd-dispatch.sh 7              # 改成 effort minimal(便宜模式)
 #
 # 環境變數:
-#   MODE     派工模式:research | plan | check | revise | execute(預設 execute)
+#   MODE     派工模式:research | plan | check | revise | execute | code-review | verify | pattern-map(預設 execute)
 #   MODEL    士兵模型(預設 opencode-go/deepseek-v4-flash)
 #   VARIANT  reasoning effort:high / max / minimal(預設 high)
 #   SERVER_URL  共享 server URL(設了就 attach)
@@ -28,6 +28,7 @@
 # 範例:
 #   ./scripts/gsd-dispatch.sh 7
 #   MODE=research ./scripts/gsd-dispatch.sh 8
+#   MODE=pattern-map ./scripts/gsd-dispatch.sh 8
 #   MODE=plan ./scripts/gsd-dispatch.sh 2
 #   MODE=check ./scripts/gsd-dispatch.sh 2
 #   ./scripts/gsd-dispatch.sh 6.3 opencode/kimi-k2.6
@@ -59,7 +60,11 @@ run_with_timeout() {
   local secs="$1"; shift
   "$@" &
   local cmd_pid=$!
-  ( sleep "$secs" && kill -TERM "$cmd_pid" 2>/dev/null ) &
+  # Watcher fds are redirected to /dev/null so that, even if this watcher (or its
+  # `sleep` child) is still alive, it can never hold upstream pipe fds open — which
+  # would otherwise keep a `| tee` downstream from reaching EOF after the command
+  # finishes naturally (08-01 Task 1 stub-E2E fix).
+  ( sleep "$secs" && kill -TERM "$cmd_pid" 2>/dev/null ) >/dev/null 2>&1 &
   local watcher_pid=$!
   local exit_code=0
   if wait "$cmd_pid" 2>/dev/null; then
@@ -69,13 +74,13 @@ run_with_timeout() {
     exit_code=$?
     [[ "$exit_code" -eq 143 ]] && exit_code=124
   fi
-  # Kill watcher's process group to reduce PID-reuse race window (WR-05):
-  # if cmd exited naturally and its PID was reused before we reach this line,
-  # killing the watcher's process group (sleep + kill subshell) avoids sending
-  # SIGTERM to a recycled PID. Note: does not fully eliminate the race, but
-  # substantially reduces the window.
-  kill -TERM "-$watcher_pid" 2>/dev/null
-  wait "$watcher_pid" 2>/dev/null
+  # Kill the watcher now that the command has finished, so this function returns
+  # promptly instead of waiting out the full $secs sleep on natural completion.
+  # (The prior form targeted the watcher's process group via "-$watcher_pid",
+  # which silently failed under non-interactive bash where the watcher is not a
+  # process-group leader, leaving the timeout lingering for the whole window.)
+  kill -TERM "$watcher_pid" 2>/dev/null || true
+  wait "$watcher_pid" 2>/dev/null || true
   return "$exit_code"
 }
 
@@ -102,6 +107,7 @@ SERVER_URL="${SERVER_URL:-}"
 LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
 LOG_FILE="${LOG_DIR}/phase-${PHASE}-$(date +%Y%m%d-%H%M%S).log"
 PROMPTS_DIR="${PROJECT_DIR}/prompts"
+TODAY="$(date +%Y-%m-%d)"
 
 # 選擇指令(GSD_COMMAND 僅供顯示/log 用,實際派工一律用 prompts/<mode>.md 範本)
 case "$MODE" in
@@ -112,8 +118,9 @@ case "$MODE" in
   execute)      GSD_COMMAND="gsd-executor" ;;
   code-review)  GSD_COMMAND="gsd-code-reviewer" ;;
   verify)       GSD_COMMAND="gsd-verifier" ;;
+  pattern-map)  GSD_COMMAND="gsd-pattern-mapper" ;;
   *)
-    echo "✗ MODE 必須是 research、plan、check、revise、execute、code-review 或 verify,得到: $MODE"
+    echo "✗ MODE 必須是 research、plan、check、revise、execute、code-review、verify 或 pattern-map,得到: $MODE"
     exit 1
     ;;
 esac
@@ -134,6 +141,7 @@ show_usage() {
   echo "      MODE=revise $0 2              (revise mode — 依 PLAN-CHECK.md 修訂 PLAN.md)"
   echo "      MODE=code-review $0 2         (code-review mode — 審查已執行 phase 的 commit,產出 REVIEW.md)"
   echo "      MODE=verify $0 2              (verify mode — goal-backward 驗證 success criteria,產出 VERIFICATION.md)"
+  echo "      MODE=pattern-map $0 8         (pattern-map mode — 分析既有碼庫,產出 PATTERNS.md)"
   echo "      $0 6.3 opencode/kimi-k2.6"
   echo "      SERVER_URL=http://localhost:4096 TARGET_DIR=/etf $0 8"
   echo "      RETRY=true gsd-dispatch 4     (啟用重試 wrapper:最多 3 次,指數退避)"
@@ -251,6 +259,10 @@ if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   echo "DRY_RUN: PHASE=$PHASE"
   echo "DRY_RUN: MODE=$MODE"
   echo "DRY_RUN: PHASE_SECTION_LINES=$(printf '%s\n' "$PHASE_SECTION" | grep -c '')"
+  DRY_PROMPT="$(build_prompt "$PROMPT_TEMPLATE" "$PHASE" "$TARGET_DIR" "$TODAY" "$PHASE_SECTION")"
+  echo "DRY_RUN: PROMPT_TEMPLATE=$PROMPT_TEMPLATE"
+  echo "DRY_RUN: PROMPT_LINES=$(printf '%s\n' "$DRY_PROMPT" | grep -c '')"
+  echo "DRY_RUN: PROMPT_PLACEHOLDERS_LEFT=$(printf '%s\n' "$DRY_PROMPT" | grep -c '{{' || true)"
   exit 0
 fi
 
@@ -279,7 +291,6 @@ echo ""
 # 就是專案內的真實檔案,不需要 opencode.json 的跨目錄白名單,也不依賴
 # --command 解析(該機制在 TARGET_DIR 沒有 .opencode/command 時常常失敗)。
 
-TODAY="$(date +%Y-%m-%d)"
 FULL_PROMPT="$(build_prompt "$PROMPT_TEMPLATE" "$PHASE" "$TARGET_DIR" "$TODAY" "$PHASE_SECTION")"
 
 echo "士兵執行中…(完整過程寫入 log,可另開終端 tail -f 觀看)"
@@ -427,6 +438,15 @@ elif [[ "$MODE" == "verify" ]]; then
   else
     echo "（未找到 Phase ${PHASE} 的 VERIFICATION.md,請查 log: ${LOG_FILE#$PROJECT_DIR/}）"
   fi
+elif [[ "$MODE" == "pattern-map" ]]; then
+  echo "── 士兵產出的 PATTERNS.md(軍師讀結論)───────────────────"
+  PATTERN_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" \
+    -name '*-PATTERNS.md' 2>/dev/null | sort)"
+  if [[ -n "$PATTERN_FILES" ]]; then
+    echo "$PATTERN_FILES" | sed "s#^#找到: #; s#${PROJECT_DIR}/##"
+  else
+    echo "（未找到 Phase ${PHASE} 的 PATTERNS.md,請查 log: ${LOG_FILE#$PROJECT_DIR/}）"
+  fi
 else
   # execute mode
   echo "── 士兵產出的 SUMMARY.md(軍師讀結論)────────────────────"
@@ -467,6 +487,10 @@ elif [[ "$MODE" == "verify" ]]; then
   echo "    1. 讀上面的 VERIFICATION.md,看每條 success criterion 的 verdict"
   echo "    2. 全部 PASS → phase 完成,可以 commit+push、進下一個 phase"
   echo "    3. 有 FAIL → 依報告裡的 Recommendation 修復,再重跑 MODE=verify"
+elif [[ "$MODE" == "pattern-map" ]]; then
+  echo "    1. 讀上面產出的 PATTERNS.md + git log"
+  echo "    2. 有疑慮才深入看 log 或特定檔案"
+  echo "    3. 滿意 → MODE=plan $0 ${PHASE}"
 else
   echo "    1. 讀上面的 SUMMARY.md + git diff 驗收"
   echo "    2. 有疑慮才深入看 log 或特定檔案"

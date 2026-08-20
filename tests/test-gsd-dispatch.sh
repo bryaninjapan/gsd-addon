@@ -230,6 +230,106 @@ else
   fail "plain directory: rc=$RC_MISSING output=$OUT_MISSING"
 fi
 
+# --- (4) MODE=pattern-map (plan 08-01 Task 1) ---
+# dry-run: template resolves, renders fully substituted, still creates nothing
+OUT_PM="$(run_dry "$FIX_H3" 1 MODE=pattern-map)"
+RC_PM=$?
+if [[ $RC_PM -eq 0 ]]; then
+  PM_PASS=1
+  if ! printf '%s\n' "$OUT_PM" | grep -q '^DRY_RUN: MODE=pattern-map'; then
+    PM_PASS=0
+  fi
+  PM_TEMPLATE="$(printf '%s\n' "$OUT_PM" | grep '^DRY_RUN: PROMPT_TEMPLATE=' | cut -d= -f2-)"
+  if [[ "${PM_TEMPLATE%/prompts/pattern-map.md}" == "$PM_TEMPLATE" ]]; then
+    PM_PASS=0
+  fi
+  PM_LINES="$(printf '%s\n' "$OUT_PM" | grep '^DRY_RUN: PROMPT_LINES=' | cut -d= -f2-)"
+  if [[ -z "$PM_LINES" ]] || [[ "$PM_LINES" -le 0 ]]; then
+    PM_PASS=0
+  fi
+  if ! printf '%s\n' "$OUT_PM" | grep -q '^DRY_RUN: PROMPT_PLACEHOLDERS_LEFT=0'; then
+    PM_PASS=0
+  fi
+  if [[ $PM_PASS -eq 1 ]]; then
+    pass "pattern-map dry-run: template ends /prompts/pattern-map.md, renders $PM_LINES lines, 0 placeholders left"
+  else
+    fail "pattern-map dry-run assertions failed: output=$OUT_PM"
+  fi
+else
+  fail "pattern-map dry-run: exited $RC_PM: $OUT_PM"
+fi
+
+# invalid MODE still rejected, naming pattern-map among the allowed modes
+OUT_BOGUS="$(env -u RUNTIME_DIR -u TARGET_DIR MODE=bogus-mode bash "$SCRIPT" 1 2>&1)"
+RC_BOGUS=$?
+if [[ $RC_BOGUS -ne 0 ]] && printf '%s\n' "$OUT_BOGUS" | grep -q 'pattern-map'; then
+  pass "invalid MODE=bogus-mode rejected and message names pattern-map"
+else
+  fail "invalid MODE=bogus-mode: rc=$RC_BOGUS output=$OUT_BOGUS"
+fi
+
+# structural: four MODE touch points for pattern-map, comment lines filtered out
+FILTERED="$(grep -v '^[[:space:]]*#' "$SCRIPT")"
+ARM_COUNT="$(printf '%s\n' "$FILTERED" | grep -c 'pattern-map)')"
+USAGE_COUNT="$(printf '%s\n' "$FILTERED" | grep -c 'MODE=pattern-map')"
+CMP_COUNT="$(printf '%s\n' "$FILTERED" | grep -c '"$MODE" == "pattern-map"')"
+if [[ "$ARM_COUNT" -ge 1 ]] && [[ "$USAGE_COUNT" -ge 1 ]] && [[ "$CMP_COUNT" -ge 2 ]]; then
+  pass "structural: pattern-map case arm ($ARM_COUNT), usage line ($USAGE_COUNT), \$MODE comparisons ($CMP_COUNT)"
+else
+  fail "structural: arm=$ARM_COUNT usage=$USAGE_COUNT cmp=$CMP_COUNT (need ≥1, ≥1, ≥2)"
+fi
+
+# --- (5) stubbed-opencode end-to-end (plan 08-01 Task 1) ---
+FIX_LIVE="$TMPDIR_FIXTURES/fix-live"
+mkdir -p "$FIX_LIVE/.planning/phases/08-fixture"
+git init -q "$FIX_LIVE"
+cat > "$FIX_LIVE/.planning/ROADMAP.md" <<'EOF'
+# Fixture Live Roadmap
+
+### Phase 8: Fixture Live Phase
+Analyze the existing codebase.
+EOF
+printf '# Phase 8 Pattern Map\n\n**Mapped:** 2026-08-20\n' > "$FIX_LIVE/.planning/phases/08-fixture/08-PATTERNS.md"
+
+STUB_BIN="$TMPDIR_FIXTURES/stub-bin"
+mkdir -p "$STUB_BIN"
+cat > "$STUB_BIN/opencode" <<EOF
+#!/bin/bash
+echo "STUB_STDOUT_MARKER dispatch-complete"
+if [[ -n "\${STUB_ARGS_OUT:-}" ]]; then
+  printf '%s\n' "\$@" > "\$STUB_ARGS_OUT"
+fi
+exit 0
+EOF
+chmod +x "$STUB_BIN/opencode"
+
+STUB_ARGS_OUT="$TMPDIR_FIXTURES/stub-args.txt"
+OUT_LIVE="$(cd "$FIX_LIVE" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=pattern-map STUB_ARGS_OUT="$STUB_ARGS_OUT" bash "$SCRIPT" 8 2>&1)"
+RC_LIVE=$?
+if [[ $RC_LIVE -eq 0 ]]; then
+  LIVE_PASS=1
+  if ! printf '%s\n' "$OUT_LIVE" | grep -q '08-PATTERNS.md'; then
+    LIVE_PASS=0
+  fi
+  if ! printf '%s\n' "$OUT_LIVE" | grep -q 'MODE=plan' ; then
+    LIVE_PASS=0
+  fi
+  SOLDIER_LOGS=("$FIX_LIVE"/.planning/soldier-logs/phase-8-*.log)
+  if [[ ${#SOLDIER_LOGS[@]} -eq 1 ]] && [[ -s "${SOLDIER_LOGS[0]}" ]] \
+     && grep -q 'STUB_STDOUT_MARKER' "${SOLDIER_LOGS[0]}"; then
+    :
+  else
+    LIVE_PASS=0
+  fi
+  if [[ $LIVE_PASS -eq 1 ]]; then
+    pass "stubbed-opencode pattern-map E2E: reports 08-PATTERNS.md, hints MODE=plan, soldier log has stdout marker"
+  else
+    fail "stubbed-opencode E2E assertions failed: rc=$RC_LIVE output=$OUT_LIVE"
+  fi
+else
+  fail "stubbed-opencode E2E: exited $RC_LIVE: $OUT_LIVE"
+fi
+
 echo ""
 echo "── 結果: $PASS_COUNT PASS / $FAIL_COUNT FAIL ──────────────"
 if [[ $FAIL_COUNT -gt 0 ]]; then
