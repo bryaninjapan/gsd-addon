@@ -230,17 +230,58 @@
 
 ### Phase 7 成功標準
 
-- [ ] soapwavehealing 無需 TARGET_DIR 可成功派工
-- [ ] 所有派工日誌在目標項目目錄中
-- [ ] PHASE 格式錯誤被清楚拒絕（有示例）
-- [ ] gsd-dispatch-debug cross-project 模式工作
-- [ ] 後向相容：現有 TARGET_DIR 工作流不破壞
-- [ ] 單元 + 集成 + E2E 測試覆蓋
-- [ ] v1.3 版本發佈（跨項目派工穩定）
+- [x] soapwavehealing 無需 TARGET_DIR 可成功派工
+- [x] 所有派工日誌在目標項目目錄中
+- [x] PHASE 格式錯誤被清楚拒絕（有示例）
+- [x] gsd-dispatch-debug cross-project 模式工作
+- [x] 後向相容：現有 TARGET_DIR 工作流不破壞
+- [x] 單元 + 集成 + E2E 測試覆蓋
+- [x] v1.3 版本發佈（跨項目派工穩定）
 
 ---
 
-## Phase 8: OpenCode/Codex Runtime Expansion
+## Phase 8: Dispatch Reliability Hardening
+
+**目標**: 修補 Phase 7 驗證期間發現的兩個派工可靠性缺口——派工失敗時缺乏內部診斷證據、派工卡住時唯一防線是 3600 秒硬性 timeout；同時補上 `gsd-dispatch.sh` 目前唯一沒有的派工模式（pattern-map），讓後續 phase 的規劃流程能視需要把 pattern-map 這一步也派給士兵而非只能本地跑。
+
+**觸發**: 2026-08-20 `/gsd-debug` 診斷（`opencode-not-auto-exit` debug session）確認 opencode CLI 存在已知、非決定性的「任務完成後進程不自動退出」上游 bug（對應上游 issue #17516、#3213、#32335、#8203、#3273、#35207），`gsd-dispatch.sh` 本身的呼叫方式已排除嫌疑。診斷詳見 `.planning/debug/opencode-not-auto-exit.md`。
+
+**不在本 phase 範圍**（已在診斷當下處理完，不走 phase 機制）：
+- 修復使用者全域 `~/.config/opencode/opencode.json` 裡失效的 `pencil` MCP 設定——該檔案不在任何 git repo 內，2026-08-20 已直接手動修復（`enabled: false`）。
+- 追蹤上游 opencode issue／視復發頻率評估釘住版本——非規劃工作，記錄於 TODO 與 wiki，不排入 phase。
+
+**時間**: 2026-08-20 起
+
+### 任務清單
+
+#### 8.1 派工 Debug 可視性
+
+- [ ] `gsd-dispatch.sh` 呼叫 opencode 時加上 `--print-logs --log-level DEBUG`（或等效旗標），輸出導向獨立的 debug log，與現有的士兵 log 分開
+- [ ] 確認新增旗標不影響現有的 liveness 檢查／越界檢查／log 路徑邏輯
+
+#### 8.2 Pattern-map 派工模式
+
+- [ ] 新增 `prompts/pattern-map.md`（比照 `prompts/research.md`／`prompts/check.md` 的格式，內容比照本地 `gsd-pattern-mapper` subagent 的職責：分析現有程式碼、產出 PATTERNS.md）
+- [ ] `gsd-dispatch.sh` 新增 `MODE=pattern-map` 分支，串進既有的 MODE 驗證／usage／log 路徑機制
+- [ ] `gsd-dispatch-debug.sh` 與相關測試同步更新，涵蓋新 MODE
+
+#### 8.3 軟性 Idle Timeout
+
+- [ ] 研究：在現有 3600 秒硬性 `run_with_timeout` 之下，設計「log 檔案 N 分鐘沒有新內容即判定卡住並主動終止」的偵測機制——需要決定 N 的合理值、是否依 MODE（research/plan/execute 等預期耗時差異很大）採不同閾值、如何避免誤殺仍在合理長任務中的派工
+- [ ] 依研究結果實作軟性 idle timeout，疊加在現有硬性 timeout 之下（不取代）
+- [ ] 測試覆蓋：模擬「log 停止增長超過閾值」與「log 持續增長」兩種情境
+
+### Phase 8 成功標準
+
+- [ ] 派工失敗或卡住時，debug log 提供足夠的內部追蹤證據（不再是本次診斷遇到的「完全沒有線索」）
+- [ ] `gsd-dispatch MODE=pattern-map <phase>` 可正常運作，產出 PATTERNS.md
+- [ ] 卡住的派工在軟性閾值內被偵測並終止，不再需要等到 3600 秒硬性上限或人工介入
+- [ ] 既有測試套件（44 個斷言）+ 新增測試全數通過
+- [ ] 已安裝副本與 source repo 同步（`bash install.sh` 驗證，避免重演 Phase 7 執行期間的 source/install drift）
+
+---
+
+## Phase 9: OpenCode/Codex Runtime Expansion
 
 **目標**: 為 OpenCode 和 Codex 添加 ScheduleWakeup 支持（原 Phase 7 規劃）
 
@@ -248,19 +289,19 @@
 
 ### 任務清單
 
-#### 8.1 OpenCode ScheduleWakeup 實現
+#### 9.1 OpenCode ScheduleWakeup 實現
 
 - [ ] 研究 OpenCode 的排程 API
 - [ ] 實現 `scripts/schedule-wakeup/opencode.sh`
 - [ ] 編寫文檔與範例
 
-#### 8.2 Codex 派工支持
+#### 9.2 Codex 派工支持
 
 - [ ] 設計 Codex 派工 API
 - [ ] 實現 `scripts/dispatch/codex.sh`
 - [ ] 集成測試
 
-### Phase 8 成功標準
+### Phase 9 成功標準
 
 - [ ] OpenCode ScheduleWakeup 工作
 - [ ] Codex 派工完整支持
@@ -268,7 +309,7 @@
 
 ---
 
-## Phase 9: Hermes 工作流集成
+## Phase 10: Hermes 工作流集成
 
 **目標**: 集成 Hermes 分佈式工作流引擎
 
@@ -276,25 +317,25 @@
 
 ### 任務清單
 
-#### 8.1 Hermes 集成
+#### 10.1 Hermes 集成
 
 - [ ] 研究 Hermes 工作流語言
 - [ ] 實現 `scripts/dispatch/hermes.cjs`
 - [ ] 支持複雜工作流（條件、平行、重試）
 
-#### 8.2 工作流範本庫
+#### 10.2 工作流範本庫
 
 - [ ] 建立 phase 工作流範本（phase 1→2→3 自動化）
 - [ ] 建立失敗恢復工作流
 - [ ] 建立成本優化工作流（凌晨派工等）
 
-#### 8.3 集群支持
+#### 10.3 集群支持
 
 - [ ] 支持多機器派工協調
 - [ ] 實現工作流進度追蹤
 - [ ] 集成監控與告警
 
-### Phase 8 成功標準
+### Phase 10 成功標準
 
 - [ ] Hermes 完整集成
 - [ ] 工作流範本庫完成（≥5 個範本）
@@ -310,9 +351,10 @@
 | Milestone 1.1 | 1 | 2026-08-22 | 2026-08-18 | ✅ 完成 |
 | Milestone 1.2 | 2, 3, 4, 5 | 2026-08-21 | 2026-08-19 | ✅ 完成 |
 | Debug Tool + L5 Diagnosis | 6 | 2026-08-20 | 2026-08-20 | ✅ 完成 |
-| Cross-Runtime Dispatch Robustness | 7 | 2026-09-30 | — | 🔄 進行中 |
-| OpenCode/Codex ScheduleWakeup | 8 | 2026-10-31 | — | ⏳ 待執行 |
-| Hermes 工作流集成 | 9 | 2026-11-30 | — | ⏳ 待執行 |
+| Cross-Runtime Dispatch Robustness | 7 | 2026-08-20 | 2026-08-20 | ✅ 完成 |
+| Dispatch Reliability Hardening | 8 | — | — | 🔄 進行中 |
+| OpenCode/Codex ScheduleWakeup | 9 | 2026-10-31 | — | ⏳ 待執行 |
+| Hermes 工作流集成 | 10 | 2026-11-30 | — | ⏳ 待執行 |
 
 ---
 
@@ -328,20 +370,18 @@ Milestone 1.2 (韌性與重試) ✅ (2026-08-19)
     ↓
 Phase 6 (Debug Tool + L5 Diagnosis) ✅ (2026-08-20)
     ↓
-Phase 7 (跨運行時派工容錯) 🔄 (start 2026-08-20)
+Phase 7 (跨運行時派工容錯) ✅ (2026-08-20)
     ↓
-Phase 8 (OpenCode/Codex ScheduleWakeup) ⏳ (start 2026-09-30)
+Phase 8 (派工可靠性強化) 🔄 (start 2026-08-20)
     ↓
-Phase 9 (Hermes 集成) ⏳ (start 2026-10-31)
+Phase 9 (OpenCode/Codex ScheduleWakeup) ⏳ (start 2026-09-30)
     ↓
-Phase 7 (OpenCode/Codex) ⏳ (start 2026-09-15)
-    ↓
-Phase 8 (Hermes) ⏳ (start 2026-10-15)
+Phase 10 (Hermes 集成) ⏳ (start 2026-10-31)
 ```
 
 **Milestone 1.1 必須完成**才能進入 Milestone 1.2。  
 **Milestone 1.2 必須完成**才能進入 Phase 6。  
-**Phase 6-8 可基於需求優先順序調整。**
+**Phase 6-10 可基於需求優先順序調整。**
 
 ---
 
@@ -355,8 +395,10 @@ Phase 8 (Hermes) ⏳ (start 2026-10-15)
 | 4（重試 wrapper） | 1.5h | 0.5h | 1h | 3h |
 | 5（集成驗證） | 0.5h | 1h | 1.5h | 3h |
 | 6（社區反饋） | 16h | 4h | 8h | 28h |
-| 7（OpenCode/Codex） | 32h | 8h | 16h | 56h |
-| 8（Hermes） | 48h | 12h | 24h | 84h |
+| 7（跨運行時派工容錯） | 完成 | 完成 | 完成 | ✅ 完成 |
+| 8（派工可靠性強化） | 3h | 1h | 1h | 5h |
+| 9（OpenCode/Codex） | 32h | 8h | 16h | 56h |
+| 10（Hermes） | 48h | 12h | 24h | 84h |
 
 **總體估算**: ~184 小時 ≈ 4.6 週 (全職)
 
@@ -371,7 +413,7 @@ Phase 8 (Hermes) ⏳ (start 2026-10-15)
 - ✅ 核心功能穩定（Phase 1 完成）
 - ✅ 派工系統韌性完備（Milestone 1.2 / Phase 2-5 完成）
 - ✅ 社區採用 ≥ 5 個項目（Phase 6 完成）
-- ✅ 多運行時支持完整（Phase 7/8 完成）
+- ✅ 多運行時支持完整（Phase 9/10 完成）
 
 ### 優先順序調整
 
@@ -380,8 +422,9 @@ Phase 8 (Hermes) ⏳ (start 2026-10-15)
 1. **高**: Phase 1（GitHub 推送）
 2. **高**: Milestone 1.2 / Phase 2-5（派工韌性與重試）
 3. **中**: Phase 6（社區驗證）
-4. **中**: Phase 7（OpenCode 支持）
-5. **低**: Phase 8（Hermes 集成）
+4. **高**: Phase 8（派工可靠性強化——修補 Phase 7 驗證期間發現的診斷/timeout 缺口）
+5. **中**: Phase 9（OpenCode 支持）
+6. **低**: Phase 10（Hermes 集成）
 
 ---
 
@@ -390,3 +433,16 @@ Phase 8 (Hermes) ⏳ (start 2026-10-15)
 每個 Phase 的進度將在 `.planning/phases/*/STATE.md` 中記錄。
 
 見 [PROJECT.md](./PROJECT.md) 項目概述。
+
+---
+
+## Backlog
+
+### Phase 999.1: 追蹤上游 opencode CLI 進程不自動退出 bug (BACKLOG)
+
+**Goal:** [Captured for future planning] 持續關注上游 opencode 專案是否修復「`opencode run` 完成後進程偶爾不自動退出」的已知 bug（2026-08-20 `/gsd-debug` 診斷確認，見 `.planning/debug/opencode-not-auto-exit.md`），對應上游 issue #17516、#3213、#32335、#8203、#3273、#35207。不是 gsd-addon 自身程式碼問題，無法用 phase 規劃解決，只能監控上游修復進度；若復發頻率升高，評估釘住某個已知穩定的 opencode 版本。Phase 8 已經處理了可以由我們這邊做的緩解措施（debug log 可視性、軟性 idle timeout）；本項只追蹤上游何時真正修掉根因。
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD（promote with /gsd-review-backlog when ready，或復發時直接升級為正式 phase）

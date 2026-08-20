@@ -1,29 +1,38 @@
 ---
-phase: "07"
-plan: "07"
-status: "Complete"
+phase: "08"
+plan: "08"
+status: "Planning"
 milestone: "1.2+"
-milestone_status: "Complete + Phase 7 Complete"
+milestone_status: "Complete + Phase 7 Complete, Phase 8 Started"
 last_activity: "2026-08-20"
 ---
 
 # GSD Addon — State
 
 **Current Milestone**: 1.2 ✅ Complete — Dispatch System Resilience & Retry Mechanism  
-**Current Phase**: 07 — Cross-Runtime Dispatch Robustness ✅ **COMPLETE**
-**Current Plan**: 07-01 through 07-04 (tracer-first, 3 waves) — all executed
-**Status**: Phase 7 Complete — 11 commits, 44 tests green, human checkpoint verified
+**Current Phase**: 08 — Dispatch Reliability Hardening 🔄 **PLANNING**
+**Current Plan**: not yet written — see Phase 08 deliverables below
+**Status**: Phase 8 initiated from `/gsd-debug` findings (opencode-not-auto-exit); ROADMAP updated, execution not yet started
 **Last Activity**: 2026-08-20
 
 ## Current Position
 
-Milestone 1.2 complete + Phase 6-7 (Advanced Dispatch):
+Milestone 1.2 complete + Phase 6-8 (Advanced Dispatch):
 - Phase 02 ✅: Core Timeout Hardening
 - Phase 03 ✅: Source/Install Drift Fix
 - Phase 04 ✅: Retry Wrapper Implementation
 - Phase 05 ✅: Integration & Testing
 - Phase 06 ✅: Debug Tool (Layer 1-4) + Layer 5 Diagnosis
 - Phase 07 ✅: Cross-Runtime Dispatch Robustness (complete + verified)
+- Phase 08 🔄: Dispatch Reliability Hardening (debug log visibility + pattern-map dispatch mode + soft idle timeout)
+
+Phase 08 deliverables (in progress):
+- Trigger ✅: `/gsd-debug opencode-not-auto-exit` root-cause diagnosis (`.planning/debug/opencode-not-auto-exit.md`) — external opencode CLI bug, non-deterministic, matches upstream issues #17516/#3213/#32335/#8203/#3273/#35207
+- Out-of-band fix ✅: broken `pencil` MCP entry in `~/.config/opencode/opencode.json` disabled directly (2026-08-20, outside any git repo, not a phase task)
+- ROADMAP ✅: Phase 8 inserted (old Phase 8→9 OpenCode/Codex, Phase 9→10 Hermes, renumbered)
+- Scope: (1) `--print-logs --log-level DEBUG` on gsd-dispatch.sh's opencode invocation, (2) new `MODE=pattern-map` dispatch mode (`prompts/pattern-map.md`), (3) soft idle timeout layered under the 3600s hard timeout
+- Workflow (agreed with user): items 1+2 (debug flags + new pattern-map dispatch mode) — plan written directly (no research step), execution dispatched to opencode via `gsd-dispatch`. Item 3 (idle timeout) — research AND pattern-map both dispatched to opencode (using the new `MODE=pattern-map` built in item 2 — sequencing dependency: 8.2 must be executed + reinstalled via `install.sh` before 8.3's own research/pattern-map dispatch can use it), PLAN.md written locally by Claude (`gsd-planner`) from those outputs, plan-check dispatched to opencode via `MODE=check`.
+- Implementation ⏳: not started
 
 Phase 07 deliverables:
 - Research ✅: GSD Core analysis, soapwavehealing incident analysis + 2026-08-20 addenda (cd-into-TARGET_DIR architecture history, AI-agent-generated command finding)
