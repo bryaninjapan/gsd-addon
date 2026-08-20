@@ -24,6 +24,7 @@
 #   TARGET_DIR  跨專案派工的目標專案(預設=自動偵測:git 根目錄)
 #   RUNTIME_DIR  專案根目錄覆寫(最高優先順位,與 GSD Core 一致)
 #   DISPATCH_DRY_RUN  非空時僅解析+驗證,印出 DRY_RUN 區塊後退出(不派工)
+#   DISPATCH_LOG_LEVEL  opencode debug log 等級:DEBUG(預設)|INFO|WARN|ERROR
 #
 # 範例:
 #   ./scripts/gsd-dispatch.sh 7
@@ -104,10 +105,23 @@ TARGET_DIR="${TARGET_DIR:-$_GSD_RUNTIME_ROOT}"
 # 共享 server:設了就 attach,session 對使用者 TUI 可見(脫離 cwd 分群)
 SERVER_URL="${SERVER_URL:-}"
 # 日誌一律落在被派工專案(TARGET_DIR)底下,跨專案派工時使用者能在自己專案看到 log
+# 士兵 log 與 debug log 共用同一個 LOG_TS(單次 date 呼叫),保證兩個檔名共享
+# 同一時間戳 stem,才不會因跨秒鐘導致兩個檔對不上。
 LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
-LOG_FILE="${LOG_DIR}/phase-${PHASE}-$(date +%Y%m%d-%H%M%S).log"
+LOG_TS="$(date +%Y%m%d-%H%M%S)"
+LOG_FILE="${LOG_DIR}/phase-${PHASE}-${LOG_TS}.log"
+DEBUG_LOG_FILE="${LOG_DIR}/phase-${PHASE}-${LOG_TS}-debug.log"
 PROMPTS_DIR="${PROJECT_DIR}/prompts"
 TODAY="$(date +%Y-%m-%d)"
+DISPATCH_LOG_LEVEL="${DISPATCH_LOG_LEVEL:-DEBUG}"
+case "$DISPATCH_LOG_LEVEL" in
+  DEBUG|INFO|WARN|ERROR) ;;
+  *)
+    echo "✗ DISPATCH_LOG_LEVEL 必須是 DEBUG、INFO、WARN 或 ERROR,得到: $DISPATCH_LOG_LEVEL"
+    echo "HINT: DISPATCH_LOG_LEVEL=INFO gsd-dispatch ${PHASE}  (預設 DEBUG,debug 流寫入 ${DEBUG_LOG_FILE})"
+    exit 1
+    ;;
+esac
 
 # 選擇指令(GSD_COMMAND 僅供顯示/log 用,實際派工一律用 prompts/<mode>.md 範本)
 case "$MODE" in
@@ -256,6 +270,9 @@ fi
 if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   echo "DRY_RUN: TARGET_DIR=$TARGET_DIR"
   echo "DRY_RUN: LOG_DIR=$LOG_DIR"
+  echo "DRY_RUN: LOG_FILE=$LOG_FILE"
+  echo "DRY_RUN: DEBUG_LOG_FILE=$DEBUG_LOG_FILE"
+  echo "DRY_RUN: LOG_LEVEL=$DISPATCH_LOG_LEVEL"
   echo "DRY_RUN: PHASE=$PHASE"
   echo "DRY_RUN: MODE=$MODE"
   echo "DRY_RUN: PHASE_SECTION_LINES=$(printf '%s\n' "$PHASE_SECTION" | grep -c '')"
@@ -278,8 +295,9 @@ echo "════════════════════════�
 echo "  士兵模型 : ${MODEL}${VARIANT:+  (effort: ${VARIANT})}"
 echo "  目標專案 : ${TARGET_DIR}${SERVER_URL:+   (attach: ${SERVER_URL})}"
 echo "  cwd/config: ${PROJECT_DIR}  (vault,保住白名單)"
-echo "  日誌落地 : ${LOG_FILE}"
-echo "  起始提交 : ${GIT_BEFORE:0:8}"
+  echo "  日誌落地 : ${LOG_FILE}"
+  echo "  Debug 日誌: ${DEBUG_LOG_FILE}  (opencode --print-logs,level=${DISPATCH_LOG_LEVEL})"
+  echo "  起始提交 : ${GIT_BEFORE:0:8}"
 echo "────────────────────────────────────────────────────────"
 echo "  士兵執行中…(完整過程寫入 log,可另開終端 tail -f 觀看)"
 echo "════════════════════════════════════════════════════════"
@@ -312,11 +330,16 @@ fi
 DISPATCH_RC=0
 (
   cd "$TARGET_DIR"
+  # --print-logs/--log-level 讓 opencode 的 debug 流輸出到 stderr,再以 2>> 導進獨立的
+  # DEBUG_LOG_FILE;士兵 log 仍只收 stdout。2>> 必須掛在 inner command(而非外層 2>&1),
+  # 否則 debug 流會混進士兵 log,兩者的分流就失效了(I1)。
   run_with_timeout 3600 opencode run \
     -m "$MODEL" \
+    --print-logs \
+    --log-level "$DISPATCH_LOG_LEVEL" \
     ${VARIANT:+--variant "$VARIANT"} \
     ${SERVER_URL:+--attach "$SERVER_URL"} \
-    "$FULL_PROMPT"
+    "$FULL_PROMPT" 2>>"$DEBUG_LOG_FILE"
 ) 2>&1 | tee "$LOG_FILE" || DISPATCH_RC=$?
 
 if [[ $DISPATCH_RC -ne 0 ]]; then
@@ -336,9 +359,11 @@ LOG_SIZE=$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)
 if [[ $LOG_SIZE -eq 0 ]]; then
   echo "✗ FAIL: log 檔 0 bytes — 士兵執行失敗或 process 被殺"
   echo "  檔案: $LOG_FILE"
+  echo "  Debug 日誌($(wc -c < "$DEBUG_LOG_FILE" 2>/dev/null || echo 0) bytes): $DEBUG_LOG_FILE"
   exit 1
 else
   echo "✓ log 檔大小: $LOG_SIZE bytes"
+  echo "  debug log 大小: $(wc -c < "$DEBUG_LOG_FILE" 2>/dev/null || echo 0) bytes"
 fi
 
 # ---- Liveness 檢查 2:server session 數(若有 attach) ----
@@ -502,9 +527,11 @@ if [[ -n "$SERVER_URL" ]]; then
   echo "    終端 1: curl -s $SERVER_URL/session | jq '.[] | {title, time}' | head"
   echo "    終端 2: opencode attach $SERVER_URL"
   echo "    終端 3: tail -f $LOG_FILE"
+  echo "    終端 4: tail -f $DEBUG_LOG_FILE"
 else
   echo "  可視化(本地 log):"
   echo "    tail -f $LOG_FILE"
+  echo "    tail -f $DEBUG_LOG_FILE"
 fi
 echo "════════════════════════════════════════════════════════"
 

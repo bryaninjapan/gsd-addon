@@ -268,6 +268,43 @@ else
   fail "invalid MODE=bogus-mode: rc=$RC_BOGUS output=$OUT_BOGUS"
 fi
 
+# --- (5) debug-log visibility (plan 08-01 Task 2) ---
+# dry-run default: LOG_LEVEL=DEBUG, DEBUG_LOG_FILE under LOG_DIR ending -debug.log,
+# and DEBUG stem shares the soldier log stem
+OUT_DB="$(run_dry "$FIX_H3" 1)"
+LOG_LEVEL_DB="$(printf '%s\n' "$OUT_DB" | grep '^DRY_RUN: LOG_LEVEL=' | cut -d= -f2-)"
+DEBUG_LOG_FILE_DB="$(printf '%s\n' "$OUT_DB" | grep '^DRY_RUN: DEBUG_LOG_FILE=' | cut -d= -f2-)"
+LOG_FILE_DB="$(printf '%s\n' "$OUT_DB" | grep '^DRY_RUN: LOG_FILE=' | cut -d= -f2-)"
+LOG_DIR_DB="$(printf '%s\n' "$OUT_DB" | grep '^DRY_RUN: LOG_DIR=' | cut -d= -f2-)"
+DB_PASS=1
+if [[ "$LOG_LEVEL_DB" != "DEBUG" ]]; then DB_PASS=0; fi
+if [[ "${DEBUG_LOG_FILE_DB%-debug.log}" == "$DEBUG_LOG_FILE_DB" ]]; then DB_PASS=0; fi
+if [[ "${DEBUG_LOG_FILE_DB%/*}" != "$LOG_DIR_DB" ]]; then DB_PASS=0; fi
+if [[ "${DEBUG_LOG_FILE_DB%-debug.log}.log" != "$LOG_FILE_DB" ]]; then DB_PASS=0; fi
+if [[ $DB_PASS -eq 1 ]]; then
+  pass "debug-log dry-run: LOG_LEVEL=DEBUG, DEBUG shares LOG_DIR + stem with soldier log"
+else
+  fail "debug-log dry-run: level=$LOG_LEVEL_DB debug=$DEBUG_LOG_FILE_DB soldier=$LOG_FILE_DB"
+fi
+
+# DISPATCH_LOG_LEVEL=INFO overrides the default
+OUT_DBINFO="$(run_dry "$FIX_H3" 1 DISPATCH_LOG_LEVEL=INFO)"
+if printf '%s\n' "$OUT_DBINFO" | grep -q '^DRY_RUN: LOG_LEVEL=INFO'; then
+  pass "DISPATCH_LOG_LEVEL=INFO yields LOG_LEVEL=INFO"
+else
+  fail "DISPATCH_LOG_LEVEL=INFO: $OUT_DBINFO"
+fi
+
+# DISPATCH_LOG_LEVEL=nonsense exits non-zero
+OUT_DBBAD="$(run_dry "$FIX_H3" 1 DISPATCH_LOG_LEVEL=nonsense || true)"
+RC_DBBAD=$?
+OUT_DBBAD_RC="$(env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_LOG_LEVEL=nonsense bash "$SCRIPT" 1 2>&1 || true)"
+if printf '%s\n' "$OUT_DBBAD_RC" | grep -q '^HINT:'; then
+  pass "DISPATCH_LOG_LEVEL=nonsense rejected with HINT: line"
+else
+  fail "DISPATCH_LOG_LEVEL=nonsense: rc=$RC_DBBAD output=$OUT_DBBAD_RC"
+fi
+
 # structural: four MODE touch points for pattern-map, comment lines filtered out
 FILTERED="$(grep -v '^[[:space:]]*#' "$SCRIPT")"
 ARM_COUNT="$(printf '%s\n' "$FILTERED" | grep -c 'pattern-map)')"
@@ -296,6 +333,7 @@ mkdir -p "$STUB_BIN"
 cat > "$STUB_BIN/opencode" <<EOF
 #!/bin/bash
 echo "STUB_STDOUT_MARKER dispatch-complete"
+echo "STUB_STDERR_MARKER debug-stream" >&2
 if [[ -n "\${STUB_ARGS_OUT:-}" ]]; then
   printf '%s\n' "\$@" > "\$STUB_ARGS_OUT"
 fi
@@ -315,8 +353,12 @@ if [[ $RC_LIVE -eq 0 ]]; then
     LIVE_PASS=0
   fi
   SOLDIER_LOGS=("$FIX_LIVE"/.planning/soldier-logs/phase-8-*.log)
-  if [[ ${#SOLDIER_LOGS[@]} -eq 1 ]] && [[ -s "${SOLDIER_LOGS[0]}" ]] \
-     && grep -q 'STUB_STDOUT_MARKER' "${SOLDIER_LOGS[0]}"; then
+  SOLDIER_REAL=()
+  for f in "${SOLDIER_LOGS[@]}"; do
+    [[ "$f" != *-debug.log ]] && SOLDIER_REAL+=("$f")
+  done
+  if [[ ${#SOLDIER_REAL[@]} -eq 1 ]] && [[ -s "${SOLDIER_REAL[0]}" ]] \
+     && grep -q 'STUB_STDOUT_MARKER' "${SOLDIER_REAL[0]}"; then
     :
   else
     LIVE_PASS=0
@@ -328,6 +370,40 @@ if [[ $RC_LIVE -eq 0 ]]; then
   fi
 else
   fail "stubbed-opencode E2E: exited $RC_LIVE: $OUT_LIVE"
+fi
+
+# Task 2 E2E: stub argv carried --print-logs / --log-level / DEBUG
+ARGS_LIVE="$(cat "$STUB_ARGS_OUT" 2>/dev/null)"
+ARG_PASS=1
+if ! printf '%s\n' "$ARGS_LIVE" | grep -qx -- '--print-logs'; then ARG_PASS=0; fi
+if ! printf '%s\n' "$ARGS_LIVE" | grep -qx -- '--log-level'; then ARG_PASS=0; fi
+if ! printf '%s\n' "$ARGS_LIVE" | grep -qx 'DEBUG'; then ARG_PASS=0; fi
+if [[ $ARG_PASS -eq 1 ]]; then
+  pass "stub argv includes --print-logs, --log-level, DEBUG"
+else
+  fail "stub argv missing debug flags: $ARGS_LIVE"
+fi
+
+# Task 2 E2E: debug log exists and holds only the stderr marker; soldier log holds only stdout
+DEBUG_LOG_LIVE="$(ls "$FIX_LIVE"/.planning/soldier-logs/phase-8-*-debug.log 2>/dev/null | head -1)"
+SOLDIER_LOG_LIVE="$(ls "$FIX_LIVE"/.planning/soldier-logs/phase-8-*.log 2>/dev/null | grep -v -- '-debug.log' | head -1)"
+DB_PASS=1
+if [[ -z "$DEBUG_LOG_LIVE" ]] || [[ ! -s "$DEBUG_LOG_LIVE" ]]; then DB_PASS=0; fi
+if [[ -n "$DEBUG_LOG_LIVE" ]] && ! grep -q 'STUB_STDERR_MARKER' "$DEBUG_LOG_LIVE"; then DB_PASS=0; fi
+if [[ -z "$SOLDIER_LOG_LIVE" ]]; then DB_PASS=0; fi
+if [[ -n "$SOLDIER_LOG_LIVE" ]] && grep -q 'STUB_STDERR_MARKER' "$SOLDIER_LOG_LIVE"; then DB_PASS=0; fi
+if [[ -n "$SOLDIER_LOG_LIVE" ]] && ! grep -q 'STUB_STDOUT_MARKER' "$SOLDIER_LOG_LIVE"; then DB_PASS=0; fi
+if [[ $DB_PASS -eq 1 ]]; then
+  pass "debug/soldier logs split: debug has stderr marker, soldier has only stdout marker"
+else
+  fail "log split: debug=$DEBUG_LOG_LIVE soldier=$SOLDIER_LOG_LIVE"
+fi
+
+# stray-check regex still excludes the log directory (OPENCODE_SELF)
+if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q "soldier-logs"; then
+  pass "OPENCODE_SELF regex still covers soldier-logs dir"
+else
+  fail "OPENCODE_SELF regex missing soldier-logs"
 fi
 
 echo ""
