@@ -252,6 +252,12 @@
 
 **時間**: 2026-08-20 起
 
+**Plans:** 1 plan（8.1+8.2；8.3 待研究後於 08-02 補上）
+
+Plans:
+- [ ] 08-01-PLAN.md — debug log 可視性（--print-logs/--log-level + 獨立 debug log）+ 新增 MODE=pattern-map 派工模式（prompts/pattern-map.md + 四處 MODE 接點 + debug 工具/測試同步）[Wave 1, tracer]
+- [ ] 08-02-PLAN.md — 軟性 idle timeout（8.3）：待 08-01 執行 + `bash install.sh` 重新安裝後，先以 `MODE=research` 與新的 `MODE=pattern-map` 派工調研，再由 gsd-planner 撰寫（見 08-CONTEXT.md Decision 1）
+
 ### 任務清單
 
 #### 8.1 派工 Debug 可視性
