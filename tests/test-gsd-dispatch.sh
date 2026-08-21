@@ -137,8 +137,8 @@ else
   fail "dry-run created $FIX_H3/.planning/soldier-logs"
 fi
 
-# DRY_RUN block must contain all five lines
-for key in TARGET_DIR LOG_DIR PHASE MODE PHASE_SECTION_LINES; do
+# DRY_RUN block must contain all listed lines
+for key in TARGET_DIR LOG_DIR PHASE MODE PHASE_SECTION_LINES IDLE_TIMEOUT; do
   if printf '%s\n' "$OUT_A" | grep -q "^DRY_RUN: $key="; then
     pass "dry-run prints DRY_RUN: $key"
   else
@@ -404,6 +404,157 @@ if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q "soldier-logs"; then
   pass "OPENCODE_SELF regex still covers soldier-logs dir"
 else
   fail "OPENCODE_SELF regex missing soldier-logs"
+fi
+
+# --- (6) soft idle timeout (plan 08-02 Task 2) ---
+# config validation: DISPATCH_IDLE_TIMEOUT non-integer / negative rejected with HINT
+OUT_IDLE_BAD="$(env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_IDLE_TIMEOUT=abc bash "$SCRIPT" 1 2>&1 || true)"
+if printf '%s\n' "$OUT_IDLE_BAD" | grep -q '^HINT:'; then
+  pass "DISPATCH_IDLE_TIMEOUT=abc rejected with HINT: line"
+else
+  fail "DISPATCH_IDLE_TIMEOUT=abc: $OUT_IDLE_BAD"
+fi
+OUT_IDLE_NEG="$(env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_IDLE_TIMEOUT=-5 bash "$SCRIPT" 1 2>&1 || true)"
+if printf '%s\n' "$OUT_IDLE_NEG" | grep -q '^HINT:'; then
+  pass "DISPATCH_IDLE_TIMEOUT=-5 rejected with HINT: line"
+else
+  fail "DISPATCH_IDLE_TIMEOUT=-5: $OUT_IDLE_NEG"
+fi
+
+# default surfacing: DRY_RUN: IDLE_TIMEOUT=600
+OUT_IDLE_DEF="$(run_dry "$FIX_H3" 1)"
+if printf '%s\n' "$OUT_IDLE_DEF" | grep -q '^DRY_RUN: IDLE_TIMEOUT=600'; then
+  pass "dry-run prints DRY_RUN: IDLE_TIMEOUT=600 by default"
+else
+  fail "default IDLE_TIMEOUT missing in dry-run: $OUT_IDLE_DEF"
+fi
+
+# DISPATCH_IDLE_TIMEOUT=0 disables the idle watcher
+OUT_IDLE_ZERO="$(run_dry "$FIX_H3" 1 DISPATCH_IDLE_TIMEOUT=0)"
+if printf '%s\n' "$OUT_IDLE_ZERO" | grep -q '^DRY_RUN: IDLE_TIMEOUT=0'; then
+  pass "DISPATCH_IDLE_TIMEOUT=0 yields DRY_RUN: IDLE_TIMEOUT=0 (disabled)"
+else
+  fail "DISPATCH_IDLE_TIMEOUT=0: $OUT_IDLE_ZERO"
+fi
+
+# idle-kill E2E: log stops growing past threshold → exit 125 + banner, well before 3600s
+FIX_IDLE="$TMPDIR_FIXTURES/fix-idle"
+mkdir -p "$FIX_IDLE/.planning/phases/08-fixture"
+git init -q "$FIX_IDLE"
+cat > "$FIX_IDLE/.planning/ROADMAP.md" <<'EOF'
+# Fixture Idle Roadmap
+
+### Phase 8: Idle Fixture Phase
+Research the codebase.
+EOF
+printf '# Phase 8 Pattern Map\n' > "$FIX_IDLE/.planning/phases/08-fixture/08-PATTERNS.md"
+
+STUB_IDLE="$TMPDIR_FIXTURES/stub-idle-bin"
+mkdir -p "$STUB_IDLE"
+cat > "$STUB_IDLE/opencode" <<'EOF'
+#!/bin/bash
+echo "IDLE_STUB_MARKER start"
+echo "IDLE_STUB_ERR began" >&2
+# trap TERM to reap our own sleep so no stray child outlives the watcher's kill
+trap 'kill "$!" 2>/dev/null; exit 143' TERM
+sleep 60 & wait "$!"
+exit 0
+EOF
+chmod +x "$STUB_IDLE/opencode"
+
+T0_IDLE="$(date +%s)"
+OUT_IDLE_LIVE="$(cd "$FIX_IDLE" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_IDLE:$PATH" MODE=research DISPATCH_IDLE_TIMEOUT=5 IDLE_POLL=1 bash "$SCRIPT" 8 2>&1)"
+RC_IDLE_LIVE=$?
+T1_IDLE="$(date +%s)"
+ELAPSED_IDLE=$((T1_IDLE - T0_IDLE))
+DEBUG_IDLE="$(ls "$FIX_IDLE"/.planning/soldier-logs/phase-8-*-debug.log 2>/dev/null | head -1)"
+IDLE_PASS=1
+if [[ $RC_IDLE_LIVE -ne 125 ]]; then IDLE_PASS=0; fi
+if ! printf '%s\n' "$OUT_IDLE_LIVE" | grep -q 'IDLE TIMEOUT'; then IDLE_PASS=0; fi
+if [[ -z "$DEBUG_IDLE" ]] || [[ ! -s "$DEBUG_IDLE" ]]; then IDLE_PASS=0; fi
+if [[ "$ELAPSED_IDLE" -ge 60 ]]; then IDLE_PASS=0; fi
+if [[ $IDLE_PASS -eq 1 ]]; then
+  pass "idle-kill E2E: exit 125 + IDLE TIMEOUT banner + debug.log exists in ${ELAPSED_IDLE}s"
+else
+  fail "idle-kill E2E: rc=$RC_IDLE_LIVE elapsed=${ELAPSED_IDLE}s out=$(printf '%s' "$OUT_IDLE_LIVE" | head -3 | tr '\n' '|')"
+fi
+# belt-and-suspenders: reap any stray stub child scoped to the fixture
+pkill -P "$RC_IDLE_LIVE" 2>/dev/null || true
+
+# no-false-kill E2E: log keeps growing → exit 0, no idle banner, >= 5 markers, roughly activity window
+FIX_GROW="$TMPDIR_FIXTURES/fix-grow"
+mkdir -p "$FIX_GROW/.planning/phases/08-fixture"
+git init -q "$FIX_GROW"
+cat > "$FIX_GROW/.planning/ROADMAP.md" <<'EOF'
+# Fixture Grow Roadmap
+
+### Phase 8: Grow Fixture Phase
+Research the codebase.
+EOF
+printf '# Phase 8 Pattern Map\n' > "$FIX_GROW/.planning/phases/08-fixture/08-PATTERNS.md"
+
+STUB_GROW="$TMPDIR_FIXTURES/stub-grow-bin"
+mkdir -p "$STUB_GROW"
+cat > "$STUB_GROW/opencode" <<'EOF'
+#!/bin/bash
+for i in 1 2 3 4 5 6; do
+  echo "NO_KILL_MARKER $i"
+  sleep 2
+done
+exit 0
+EOF
+chmod +x "$STUB_GROW/opencode"
+
+T0_GROW="$(date +%s)"
+OUT_GROW_LIVE="$(cd "$FIX_GROW" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_GROW:$PATH" MODE=research DISPATCH_IDLE_TIMEOUT=5 IDLE_POLL=1 bash "$SCRIPT" 8 2>&1)"
+RC_GROW_LIVE=$?
+T1_GROW="$(date +%s)"
+ELAPSED_GROW=$((T1_GROW - T0_GROW))
+SOLDIER_GROW="$(ls "$FIX_GROW"/.planning/soldier-logs/phase-8-*.log 2>/dev/null | grep -v -- '-debug.log' | head -1)"
+MKCOUNT=0
+if [[ -n "$SOLDIER_GROW" ]]; then
+  MKCOUNT="$(grep -c 'NO_KILL_MARKER' "$SOLDIER_GROW" 2>/dev/null || echo 0)"
+fi
+GROW_PASS=1
+if [[ $RC_GROW_LIVE -ne 0 ]]; then GROW_PASS=0; fi
+if printf '%s\n' "$OUT_GROW_LIVE" | grep -q 'IDLE TIMEOUT'; then GROW_PASS=0; fi
+if [[ "$MKCOUNT" -lt 5 ]]; then GROW_PASS=0; fi
+if [[ "$ELAPSED_GROW" -lt 10 ]]; then GROW_PASS=0; fi
+if [[ $GROW_PASS -eq 1 ]]; then
+  pass "no-false-kill E2E: exit 0, no idle banner, soldier log has $MKCOUNT markers in ${ELAPSED_GROW}s"
+else
+  fail "no-false-kill E2E: rc=$RC_GROW_LIVE elapsed=${ELAPSED_GROW}s markers=$MKCOUNT out=$(printf '%s' "$OUT_GROW_LIVE" | head -3 | tr '\n' '|')"
+fi
+
+# isolated run_with_timeout + _idle_watch unit seam (pipe-hold + 125-timing guard)
+eval "$(sed -n '/^run_with_timeout()/,/^}/p' "$SCRIPT")"
+eval "$(sed -n '/^_idle_watch()/,/^}/p' "$SCRIPT")"
+SEAM_INERT="$TMPDIR_FIXTURES/seam-inert.log"
+: > "$SEAM_INERT"
+T0_SEAM="$(date +%s)"
+IDLE_POLL=1 IDLE_SECS=1 IDLE_LOG_FILES="$SEAM_INERT" IDLE_MARKER="$TMPDIR_FIXTURES/.seam-idle-fired" run_with_timeout 5 sleep 30
+RC_SEAM_IDLE=$?
+T1_SEAM="$(date +%s)"
+SEAM_ELAPSED=$((T1_SEAM - T0_SEAM))
+# Inert log + idle 1s → the watcher writes the marker and maps the kill to 125 well
+# before the 5s hard timeout. The marker itself is consumed (rm'd) inside
+# run_with_timeout's exit mapping, so we assert the 125 contract (which only
+# happens when a marker was present) plus the fast elapsed time instead.
+if [[ $RC_SEAM_IDLE -eq 125 ]] && [[ "$SEAM_ELAPSED" -lt 30 ]]; then
+  pass "run_with_timeout seam: inert log + idle 1s → 125 in ${SEAM_ELAPSED}s (≪ 30s)"
+else
+  fail "run_with_timeout seam idle: rc=$RC_SEAM_IDLE elapsed=${SEAM_ELAPSED}s"
+fi
+
+T0_SEAM2="$(date +%s)"
+IDLE_POLL=1 IDLE_SECS=1 IDLE_LOG_FILES="$SEAM_INERT" IDLE_MARKER="$TMPDIR_FIXTURES/.seam-idle-fired2" run_with_timeout 5 true
+RC_SEAM_NAT=$?
+T1_SEAM2="$(date +%s)"
+SEAM_NAT_ELAPSED=$((T1_SEAM2 - T0_SEAM2))
+if [[ $RC_SEAM_NAT -eq 0 ]] && [[ "$SEAM_NAT_ELAPSED" -lt 5 ]]; then
+  pass "run_with_timeout seam: natural 'true' → 0 in ${SEAM_NAT_ELAPSED}s (watchers reaped)"
+else
+  fail "run_with_timeout seam natural: rc=$RC_SEAM_NAT elapsed=${SEAM_NAT_ELAPSED}s"
 fi
 
 echo ""
