@@ -1,8 +1,8 @@
 # Phase 8 Summary — Dispatch Reliability Hardening
 
-**Executed:** 2026-08-20 (via dispatched opencode soldier)
-**Plan:** 08-01-PLAN.md — covers ROADMAP 8.1 (debug-log visibility) + 8.2 (MODE=pattern-map). 8.3 (soft idle timeout) intentionally deferred per CONTEXT.md Decision 1 / D-01.
-**Status:** All 3 tasks complete; no human checkpoint.
+**Executed:** 08-01: 2026-08-20 (dispatched opencode soldier) · 08-02: 2026-08-21 (gsd-executor, local)
+**Plan:** 08-01-PLAN.md (8.1 + 8.2) + 08-02-PLAN.md (8.3). The whole phase now ships all three ROADMAP items.
+**Status:** All tasks complete; no human checkpoint.
 
 ## What was built
 
@@ -14,11 +14,29 @@
 | `tests/test-gsd-dispatch.sh` | MODIFIED | pattern-map dry-run, invalid-MODE rejection, 4-touch-point structural, debug-split dry-run, stubbed-`opencode` E2E (argv capture, `-debug.log` exists w/ stderr marker, soldier log stdout-only, OPENCODE_SELF regex intact) |
 | `tests/test-gsd-dispatch-debug.sh` | MODIFIED | complete-install reports all 8 templates; deleted `pattern-map.md` is named missing |
 
+## 08-02 (ROADMAP 8.3 — soft idle timeout), executed 2026-08-21
+
+| File | Change | Purpose |
+|------|--------|---------|
+| `scripts/gsd-dispatch.sh` | MODIFIED | `_idle_watch()` watcher inside `run_with_timeout`; `DISPATCH_IDLE_TIMEOUT` (default 600, `0` disables, validated); idle-kill→exit 125 via `.idle-fired` marker (143→125 vs 143→124); `✗ IDLE TIMEOUT:` banner; liveness mechanism line; `DRY_RUN: IDLE_TIMEOUT=` |
+| `tests/test-gsd-dispatch.sh` | MODIFIED | config validation; idle-kill E2E (125 + banner + debug.log, ≪3600s); no-false-kill E2E (0, ≥5 markers); isolated `run_with_timeout` seam (pipe-hold + 125-timing guard) → 40 PASS / 0 FAIL |
+| `DEVELOPMENT-WORKFLOW.md` | MODIFIED | "四層超時保護" table (hard 3600s / soft idle 600s / curl 5s / git-diff); exit-125 troubleshooting section; `DISPATCH_IDLE_TIMEOUT` tuning note |
+
+見 `08-02-SUMMARY.md` 完整 08-02 細節與 deviations。
+
 ## Tasks completed
 
 - **Task 1 (tracer):** MODE=pattern-map end-to-end — template, 4 touch points, TODAY hoist, rendered-prompt dry-run seam, stubbed-opencode E2E. ✓
 - **Task 2 (auto/tdd):** Dispatch debug-log visibility — `--print-logs`/`--log-level` into a separate `-debug.log`. ✓
 - **Task 3 (auto/tdd):** Debug-tool by-name prompt verification; tests; `bash install.sh` sync of the installed copy. ✓
+- **08-02 Task 1 (tracer):** soft idle-timeout watcher in `run_with_timeout` + `DISPATCH_IDLE_TIMEOUT` + marker-based exit-125 mapping. ✓
+- **08-02 Task 2 (auto/tdd):** idle-kill / no-false-kill E2E + config validation + `run_with_timeout` unit seam (40 PASS / 0 FAIL). ✓
+- **08-02 Task 3 (auto/tdd):** four-layer timeout doc delta + exit-125 troubleshooting + install-sync proof (`DOCS_AND_INSTALL_SYNC_OK`). ✓
+
+## 08-02 Deviations (also recorded in 08-02-SUMMARY.md)
+
+1. `_idle_watch` fires on the **most recent** growth across both logs (max `last_growth`), not the plan's literal "lowest last-change" — required to correctly implement "stall only when both logs flat" (else one growing log + one stale sibling would false-fire).
+2. The isolated seam asserts `rc=125` + fast elapsed rather than "marker exists after return" — the marker is legitimately consumed (rm'd) inside `run_with_timeout` to satisfy the no-lingering-marker invariant; `rc=125` already proves the watcher fired.
 
 ## Deviations from the plan (and why)
 
@@ -49,6 +67,6 @@ bash tests/test-gsd-dispatch-chain.sh
 bash tests/test-cross-project-e2e.sh
 ```
 
-## Out of scope (deferred, per D-01)
+## Out of scope
 
-ROADMAP **8.3 soft idle timeout** — no idle-timeout code/tests/thresholds added. Sequencing prerequisite now satisfied: the installed `gsd-dispatch` supports `MODE=pattern-map`, so the deferred 08-02 pass can dispatch `MODE=research` and `MODE=pattern-map` to design and plan 8.3.
+ROADMAP **8.3 soft idle timeout** — delivered by 08-02 (see above). No remaining Phase 8 items. Upstream opencode issue tracking stays in backlog 999.1 (not phase-plannable). The installed copy at `~/.claude/gsd-addon` is byte-identical to source (verified by `bash install.sh` + `diff -q`), closing the Phase 8 no-drift criterion.
