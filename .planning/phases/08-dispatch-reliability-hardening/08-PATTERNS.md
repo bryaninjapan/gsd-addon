@@ -1,181 +1,106 @@
 # Phase 8: Dispatch Reliability Hardening - Pattern Map
 
-**Mapped:** 2026-08-20
-**Scope:** ROADMAP items 8.1 (debug-log visibility) + 8.2 (pattern-map dispatch mode) ONLY. 8.3 (soft idle timeout) is explicitly deferred and NOT pattern-mapped here.
-**Files analyzed:** 4
-**Analogs found:** 4 / 4
+**Mapped:** 2026-08-21
+**Phase state:** 8.1 (debug-log visibility) + 8.2 (MODE=pattern-map) already implemented & committed (`8-SUMMARY.md`, `git log 1aab8bc b40c112 3804602`). This map covers the **only remaining** ROADMAP item — **8.3 soft idle timeout** — which `08-02-PLAN.md` will plan (per `08-CONTEXT.md` Decision 1, this pattern-mapping step is dispatched via the new `MODE=pattern-map`).
+**Files analyzed:** 4 (2 scripts + 1 test suite + 1 doc; source tree reflects 8.1+8.2 already shipped)
+**Analogs found:** 3 / 3 (all self-referential, in-file — 8.3 modifies existing code rather than creating new files)
 
 ## File Classification
 
 | New/Modified File | Role | Data Flow | Closest Analog | Match Quality |
 |---|---|---|---|---|
-| `scripts/gsd-dispatch.sh` (add debug-log flags to opencode invocation) | script/config | request-response (CLI invocation) | Existing `opencode run` invocation, same file, lines 302-309 | exact (self-modification) |
-| `scripts/gsd-dispatch.sh` (new `MODE=pattern-map` branch) | controller (mode router) | request-response | Existing `MODE=research` / `MODE=check` branches, same file | exact |
-| `prompts/pattern-map.md` | config/template | request-response (prompt template) | `prompts/research.md` and `prompts/check.md` | exact |
-| `scripts/gsd-dispatch-debug.sh` (`mode_install` prompt count check, `diagnose` hints) | utility (diagnostics) | CRUD-ish (read-only status/inspect) | `mode_install()` (lines 74-118), `mode_status()`/`mode_logs()` | role-match |
-| `tests/test-gsd-dispatch.sh` (new pattern-map assertions) | test | request-response (dry-run assertions) | Existing dry-run/MODE assertions in same file (lines 141-147, 182-189) | exact |
+| `scripts/gsd-dispatch.sh` (extend `run_with_timeout` with `_idle_watch` + `DISPATCH_IDLE_TIMEOUT` env + exit-125 mapping + banner) | controller / service (CLI dispatcher, subprocess supervisor) | process supervision / streaming (log-file polling) | Existing `run_with_timeout` lines 60-86 (same file) | exact (self-modification) |
+| `tests/test-gsd-dispatch.sh` (idle-kill test, no-false-kill test, `run_with_timeout` seam, config-validation) | test | request-response (env-driven harness assertions) | Existing stub-`opencode` harness lines 333-400 + `run_dry` lines 25-29 | exact |
+| `DEVELOPMENT-WORKFLOW.md` (timeout table + error-3 exit-125 note) | documentation | n/a | Existing "三層超時保護" table lines 388-397 + "錯誤 3" section lines 437-447 | exact |
+
+No new files are created in 8.3 — `8-RESEARCH.md` Decision 5 explicitly bounds 8.3 to `scripts/gsd-dispatch.sh`, `tests/test-gsd-dispatch.sh`, `DEVELOPMENT-WORKFLOW.md`. `gsd-dispatch-debug.sh` and `install.sh` are **out of scope** per RESEARCH.md (touching them is scope creep). All patterns are self-referential: extend these files' own established conventions.
 
 ## Pattern Assignments
 
-### 1. `scripts/gsd-dispatch.sh` — debug-log flags on opencode invocation (8.1)
+### 1. `scripts/gsd-dispatch.sh` — soft idle timeout (8.3)
 
-**Analog:** same file, the `run_with_timeout` opencode call block.
+**Analog:** itself — the existing hard `run_with_timeout` wrapper.
 
-**Current invocation** (`scripts/gsd-dispatch.sh` lines 299-309):
+**The wrapper to extend** (`scripts/gsd-dispatch.sh` lines 60-86) — this is the exact site and the closest pattern for the new `_idle_watch` second watcher:
 ```bash
-# Timeout: 3600s(1 小時)避免伺服器無回應導致腳本永不返回，逾時回傳 exit code 124
-# Capture the dispatch exit code without letting set -e abort the script
-DISPATCH_RC=0
-(
-  cd "$TARGET_DIR"
-  run_with_timeout 3600 opencode run \
-    -m "$MODEL" \
-    ${VARIANT:+--variant "$VARIANT"} \
-    ${SERVER_URL:+--attach "$SERVER_URL"} \
-    "$FULL_PROMPT"
-) 2>&1 | tee "$LOG_FILE" || DISPATCH_RC=$?
+run_with_timeout() {
+  local secs="$1"; shift
+  "$@" &
+  local cmd_pid=$!
+  # Watcher fds are redirected to /dev/null so that, even if this watcher (or its
+  # `sleep` child) is still alive, it can never hold upstream pipe fds open — which
+  # would otherwise keep a `| tee` downstream from reaching EOF after the command
+  # finishes naturally (08-01 Task 1 stub-E2E fix).
+  ( sleep "$secs" && kill -TERM "$cmd_pid" 2>/dev/null ) >/dev/null 2>&1 &
+  local watcher_pid=$!
+  local exit_code=0
+  if wait "$cmd_pid" 2>/dev/null; then
+    exit_code=0
+  else
+    # wait 回傳 128+15=143(SIGTERM)代表被逾時終止,統一映射成 124
+    exit_code=$?
+    [[ "$exit_code" -eq 143 ]] && exit_code=124
+  fi
+  # Kill the watcher now that the command has finished, so this function returns
+  # promptly instead of waiting out the full $secs sleep on natural completion.
+  kill -TERM "$watcher_pid" 2>/dev/null || true
+  wait "$watcher_pid" 2>/dev/null || true
+  return "$exit_code"
+}
 ```
+**Pattern to follow for `_idle_watch`:**
+- Spawn a **second** background watcher alongside the hard-timeout watcher (RESEARCH Decision 1), with every fd redirected `>/dev/null 2>&1` and `kill -TERM "$watcher_pid" "${idle_watcher_pid:-}"` in the cleanup path (`|| true`). This is a **non-negotiable discipline**: `8-RESEARCH.md` Pitfalls #1 notes the pipe-hold bug was a real shipped fix, and regressing it is the top review trap. The 08-01 comment at lines 64-67 is the contract to preserve.
+- The 143→124 mapping at lines 74-76 must stay (hard-timeout path unchanged). Idle-kill uses a **marker dance** (RESEARCH Decision 3): `_idle_watch` writes `printf x > "$LOG_DIR/.idle-fired"` before `kill -TERM`, and `run_with_timeout` maps `143 → 125` when that marker exists — so idle and hard-timeout stay distinguishable.
+- Inside `_idle_watch`, guard every nonzero-returning command (`wc -c`, `find`) with `2>/dev/null || true` because the whole file runs under `set -euo pipefail` (line 53) — same guard style the existing watcher uses for `kill ... 2>/dev/null`.
 
-**Pattern to follow when adding debug flags:**
-- Follow the existing conditional-flag idiom already used for `VARIANT` and `SERVER_URL`: `${VAR:+--flag "value"}`. Add a new `DEBUG_LOG_FILE` (or similarly named) variable alongside `LOG_FILE` (declared at line 102-103, same block as `LOG_DIR`), so debug output routes to a separate file per the ROADMAP requirement ("輸出導向獨立的 debug log，與現有的士兵 log 分開").
-- Add `--print-logs --log-level DEBUG` (or equivalent opencode flags — verify actual flag names against installed opencode CLI `--help` before finalizing) to the `opencode run` invocation the same way `--variant`/`--attach` are added — as literal flags in the command array, not via `${VAR:+...}` unless the flags should be togglable via env var.
-- Keep the existing `2>&1 | tee "$LOG_FILE"` pattern for the primary human-readable log; the debug log is a second, additional output stream/redirect layered on top, not a replacement.
-- Preserve the `DISPATCH_RC=0` / `|| DISPATCH_RC=$?` exit-code capture pattern exactly — do not let any new redirection reintroduce `set -e` abort risk (see lines 300-301 comment explaining why this pattern exists).
-
-**Naming/log-path convention to mirror** (lines 101-104):
+**Config-validation idiom to copy for `DISPATCH_IDLE_TIMEOUT`** — the existing `DISPATCH_LOG_LEVEL` case block (`scripts/gsd-dispatch.sh` lines 116-124) is the exact template (RESEARCH Decision 2):
 ```bash
-# 日誌一律落在被派工專案(TARGET_DIR)底下,跨專案派工時使用者能在自己專案看到 log
-LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
-LOG_FILE="${LOG_DIR}/phase-${PHASE}-$(date +%Y%m%d-%H%M%S).log"
-PROMPTS_DIR="${PROJECT_DIR}/prompts"
-```
-A new debug log file should follow the same `${LOG_DIR}/phase-${PHASE}-<timestamp>-debug.log` naming convention (same directory, same timestamp component, distinct suffix) so it stays discoverable via the same `LOG_DIR` and is covered by the existing `mkdir -p "$LOG_DIR"` at line 258.
-
-**Liveness-check non-interference constraint:** the "確認新增旗標不影響現有的 liveness 檢查／越界檢查／log 路徑邏輯" requirement means: do NOT touch `LOG_SIZE` check (lines 323-331), the `OPENCODE_SELF` stray-file exclusion regex (line 365), or `SESSIONS_BEFORE`/`SESSIONS_AFTER` (lines 292-297, 333-345). The new debug log file, if placed under `LOG_DIR` (`.planning/soldier-logs/`), is already covered by the existing `OPENCODE_SELF` exclusion pattern `\.planning/soldier-logs/` (line 365) — confirm this before finalizing so the debug log doesn't trip the 越界檢查 (stray-file check).
-
----
-
-### 2. `scripts/gsd-dispatch.sh` — new `MODE=pattern-map` branch (8.2)
-
-**Analog:** existing `MODE=research` and `MODE=check` branches (both read-only analysis modes with no PLAN.md dependency), same file.
-
-**Pattern site 1 — MODE validation + GSD_COMMAND mapping** (lines 107-119):
-```bash
-case "$MODE" in
-  research)     GSD_COMMAND="gsd-phase-researcher" ;;
-  plan)         GSD_COMMAND="gsd-planner" ;;
-  check)        GSD_COMMAND="gsd-plan-checker" ;;
-  revise)       GSD_COMMAND="gsd-planner (revision)" ;;
-  execute)      GSD_COMMAND="gsd-executor" ;;
-  code-review)  GSD_COMMAND="gsd-code-reviewer" ;;
-  verify)       GSD_COMMAND="gsd-verifier" ;;
+DISPATCH_LOG_LEVEL="${DISPATCH_LOG_LEVEL:-DEBUG}"
+case "$DISPATCH_LOG_LEVEL" in
+  DEBUG|INFO|WARN|ERROR) ;;
   *)
-    echo "✗ MODE 必須是 research、plan、check、revise、execute、code-review 或 verify,得到: $MODE"
+    echo "✗ DISPATCH_LOG_LEVEL 必須是 DEBUG、INFO、WARN 或 ERROR,得到: $DISPATCH_LOG_LEVEL"
+    echo "HINT: DISPATCH_LOG_LEVEL=INFO gsd-dispatch ${PHASE}  (預設 DEBUG,debug 流寫入 ${DEBUG_LOG_FILE})"
     exit 1
     ;;
 esac
 ```
-Add a `pattern-map)  GSD_COMMAND="gsd-pattern-mapper" ;;` line, and update the error message to list `pattern-map` in the allowed set.
+Add a twin `DISPATCH_IDLE_TIMEOUT="${DISPATCH_IDLE_TIMEOUT:-600}"` (default `600`, `0` disables), same `case`/regex shape, same `✗`/`HINT:` error text, and document it in the file-header env block at line 27. Sequence it with the sibling log/level vars (so the DRY_RUN block sees it) and follow the existing `${VAR:-default}` idiom used throughout lines 90-116.
 
-**Pattern site 2 — `show_usage()` help text** (lines 128-140): add a line mirroring the existing `MODE=check`/`MODE=research` usage examples, e.g.:
+**The two log files that define "growth"** (`scripts/gsd-dispatch.sh` lines 110-113) — the idle watcher must poll **both**, stalling only when both are flat (RESEARCH Pitfall #4):
 ```bash
-echo "      MODE=pattern-map $0 8         (pattern-map mode — 分析既有碼庫,產出 PATTERNS.md)"
+LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
+LOG_TS="$(date +%Y%m%d-%H%M%S)"
+LOG_FILE="${LOG_DIR}/phase-${PHASE}-${LOG_TS}.log"
+DEBUG_LOG_FILE="${LOG_DIR}/phase-${PHASE}-${LOG_TS}-debug.log"
 ```
+**Growth signal = byte size** (`wc -c`), never tail/line-count — the file itself warns about `\r` progress spinners at lines 413-415. Missing-file on first poll must be treated as "size 0", not "stalled" (Pitfall #5).
 
-**Pattern site 3 — post-dispatch output-file discovery** (lines 405-413, the `MODE == "research"` branch, structurally identical to `MODE == "check"` at lines 389-396):
+**DRY_RUN surfacing** — extend the existing block (`scripts/gsd-dispatch.sh` lines 270-284) with a `DRY_RUN: IDLE_TIMEOUT=` line so tests can assert it like every other knob (RESEARCH Decision 2):
 ```bash
-elif [[ "$MODE" == "research" ]]; then
-  echo "── 士兵產出的 RESEARCH.md(軍師讀結論)────────────────────"
-  RESEARCH_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" \
-    -name "*-RESEARCH.md" 2>/dev/null | sort)"
-  if [[ -n "$RESEARCH_FILES" ]]; then
-    echo "$RESEARCH_FILES" | sed "s#^#找到: #; s#${PROJECT_DIR}/##"
-  else
-    echo "（未找到 Phase ${PHASE} 的 RESEARCH.md,請查 log: ${LOG_FILE#$PROJECT_DIR/}）"
-  fi
+echo "DRY_RUN: TARGET_DIR=$TARGET_DIR"
+echo "DRY_RUN: LOG_DIR=$LOG_DIR"
+...
+echo "DRY_RUN: PROMPT_PLACEHOLDERS_LEFT=$(printf '%s\n' "$DRY_PROMPT" | grep -c '{{' || true)"
 ```
-Add an `elif [[ "$MODE" == "pattern-map" ]]; then` branch that `find`s `*-PATTERNS.md` instead of `*-RESEARCH.md`, otherwise identical structure (same `find ... -path "*${PHASE}*"`, same found/not-found echo format).
 
-**Pattern site 4 — "下一步(軍師)" next-step hints** (lines 444-474, e.g. the `research` branch at 449-452):
+**Exit-code banner** — the dispatch-failure block (`scripts/gsd-dispatch.sh` lines 345-349) gains a sibling for 125 (RESEARCH Decision 3), preserving the existing `124` name:
 ```bash
-elif [[ "$MODE" == "research" ]]; then
-  echo "    1. 讀上面產出的 RESEARCH.md + git log"
-  echo "    2. 有疑慮才深入看 log 或特定檔案"
-  echo "    3. 滿意 → MODE=plan $0 ${PHASE}"
-```
-Add a matching `elif [[ "$MODE" == "pattern-map" ]]; then` block, e.g. pointing to reading PATTERNS.md then `MODE=plan $0 ${PHASE}`.
-
-**No changes needed:** `extract_phase_section()` (lines 174-186), `build_prompt()` (lines 190-203), `DISPATCH_DRY_RUN` block (lines 248-255), and all pre-flight validation (TARGET_DIR/git/ROADMAP checks, lines 212-239) are MODE-agnostic and require zero modification — `pattern-map` gets these for free once `PROMPT_TEMPLATE="${PROMPTS_DIR}/${MODE}.md"` (line 121) resolves to `prompts/pattern-map.md`.
-
----
-
-### 3. `prompts/pattern-map.md` (new file, config/template, request-response)
-
-**Analogs:** `prompts/research.md` (full text above) and `prompts/check.md` (full text above) — both share this exact structural skeleton:
-
-1. Opening line: "You are acting as `<gsd-subagent-name>`: `<one-line responsibility>`."
-2. `Working directory is the target project root: {{TARGET_DIR}}` / `Phase: {{PHASE}}` / `Today's date: {{TODAY}}`
-3. "Read first, in this order:" numbered list of files to read before acting
-4. `Phase section from ROADMAP.md:` followed by `---` / `{{PHASE_SECTION}}` / `---`
-5. "Your job" or "Verify these dimensions" — the core task, numbered
-6. `Output: write \`.planning/phases/<phase-dir>/{{PHASE}}-<SUFFIX>.md\`` with explicit instruction to find/create the exact phase directory
-7. Structure section listing required headings in the output file
-8. Closing constraint line(s) (e.g. "Do not write any application code") + instruction to print a short summary when done, with an exact ending phrase/condition (see `check.md` line 45: ends with either of two exact phrases)
-
-**Concrete excerpt to copy the shape from** (`prompts/research.md` lines 1-18, this is the closest analog since pattern-mapping, like research, is read-only codebase analysis with no existing artifact to verify against):
-```
-You are acting as gsd-phase-researcher: research how to implement a phase before it gets planned. Produce a RESEARCH.md that a planner (human or agent) can turn directly into a task breakdown, without re-deriving anything you could have nailed down now.
-
-Working directory is the target project root: {{TARGET_DIR}}
-Phase: {{PHASE}}
-Today's date: {{TODAY}}
-
-Read first, in this order:
-1. .planning/ROADMAP.md — find the phase section below and read it fully for goal, requirements, success criteria, dependencies
-2. .planning/PROJECT.md — locked architecture decisions (L1-L8 style) that any research finding must respect
-3. .planning/STATE.md — current project state, what prior phases already delivered
-4. Any existing .planning/phases/*/RESEARCH.md or SUMMARY.md from prior phases — for established patterns/conventions to stay consistent with
-5. The actual source tree relevant to this phase (grep/glob for the files this phase will likely touch)
-
-Phase section from ROADMAP.md:
----
-{{PHASE_SECTION}}
----
-```
-
-**Content substance to adapt from (not copy verbatim):** the local `gsd-pattern-mapper` subagent definition at `/Users/bryan/.claude/agents/gsd-pattern-mapper.md` — per CONTEXT.md Decision 3, `prompts/pattern-map.md` should give the dispatched agent "the same responsibility as the local `gsd-pattern-mapper` subagent": classify files by role/data-flow, find closest existing analog per file, extract concrete code excerpts with line numbers, and write `.planning/phases/<phase-dir>/<PHASE>-PATTERNS.md`. Read that subagent file directly when drafting `prompts/pattern-map.md` to port its `<output_format>` section (File Classification table, Pattern Assignments, Shared Patterns, No Analog Found) into the freeform prompt's "Structure the file with these sections" instruction — this is the same technique `check.md` uses at lines 35-45 to embed a full section-by-section report structure inline.
-
-**Output line to write, following the exact convention of both analogs** (`research.md` line 28, `check.md` line 35):
-```
-Output: write `.planning/phases/<phase-dir>/{{PHASE}}-PATTERNS.md` (find the exact phase directory name under .planning/phases/ that matches phase {{PHASE}}; create it if it doesn't exist yet, following the existing naming convention of sibling phase directories).
-```
-
-**Closing convention** (mirror `research.md` line 32: "Do not write any application code. Research and documentation only. When you're done, print a short summary..."): add an equivalent constraint that pattern-mapping must not modify any source files (read-only), only write PATTERNS.md, and must print a short summary ending in a clear "ready for planning" signal, matching the pattern established across all read-only-mode prompts.
-
----
-
-### 4. `scripts/gsd-dispatch-debug.sh` (possibly modified, 8.2 support)
-
-**Analog:** `mode_install()` (lines 74-118) — the prompt-count check:
-```bash
-# 檢查 prompts
-echo ""
-PROMPT_COUNT=$(ls "$GSD_ADDON_HOME/prompts"/*.md 2>/dev/null | wc -l)
-if [[ $PROMPT_COUNT -ge 5 ]]; then
-  log_success "Prompts 目錄（$PROMPT_COUNT 個範本）"
-else
-  log_error "Prompts 不完整（僅 $PROMPT_COUNT 個，需要 5 個）"
+if [[ $DISPATCH_RC -ne 0 ]]; then
+  [[ $DISPATCH_RC -eq 124 ]] \
+    && echo "✗ TIMEOUT: opencode did not finish within 3600s (exit 124)" \
+    || echo "✗ opencode exited with code $DISPATCH_RC"
 fi
 ```
-Currently there are 7 prompt files on disk (`check.md`, `code-review.md`, `execute.md`, `plan.md`, `research.md`, `revise.md`, `verify.md`) but the threshold check still says `-ge 5` / "需要 5 個" (stale count, pre-existing drift unrelated to this phase — do not "fix" unless explicitly asked). Adding `prompts/pattern-map.md` makes the count 8; if this file is touched, update the hardcoded `5` → `8` (or better, count MODE branches in `gsd-dispatch.sh` dynamically) to keep it accurate, and this is the only place in `gsd-dispatch-debug.sh` that materially interacts with the new prompt file.
+Add `[[ $DISPATCH_RC -eq 125 ]] && echo "✗ IDLE TIMEOUT: 日誌已停止增長,判定卡住並提前終止 (${DISPATCH_IDLE_TIMEOUT}s)"` as a **separate** guard (not folded into the `124` ternary, so the two stay distinguishable in output).
 
-**Also touch, if updating help text:** `mode_diagnose()` common-problems hint list (lines 386-392) is generic and MODE-agnostic; no MODE-specific listing exists elsewhere in this file, so no other section needs a `pattern-map` entry.
+**Liveness section** — the log-size report at lines 357-367 should retain its `DEBUG_LOG_FILE` byte-size line (the "internal diagnostic evidence" this phase exists to provide); the idle-kill event should name the stall mechanism there.
 
----
+### 2. `tests/test-gsd-dispatch.sh` — idle timeout tests (8.3)
 
-### 5. `tests/test-gsd-dispatch.sh` (possibly modified, new MODE assertions)
+**Analog:** itself — the stub-`opencode` harness and the `run_dry`/`assert_fail_with_hint` helpers.
 
-**Analog:** the DRY_RUN key-presence loop (lines 140-147) and the `run_dry` helper (lines 25-29), both MODE-agnostic already — `MODE=pattern-map` dry-run assertions can reuse `run_dry` unchanged since it doesn't special-case MODE:
+**`run_dry` helper to reuse** (`tests/test-gsd-dispatch.sh` lines 25-29) — config-validation tests pass `DISPATCH_IDLE_TIMEOUT` as a trailing env pair:
 ```bash
 run_dry() {
   local dir="$1" phase="${2:-1}"
@@ -183,43 +108,80 @@ run_dry() {
   ( cd "$dir" && env -u RUNTIME_DIR -u TARGET_DIR "$@" DISPATCH_DRY_RUN=1 bash "$SCRIPT" "$phase" 2>&1 )
 }
 ```
-To add a `MODE=pattern-map` dry-run test, pass `MODE=pattern-map` as one of the trailing `"$@"` env-pairs, e.g.:
+e.g. `OUT_IDLE="$(run_dry "$FIX_H3" 1 DISPATCH_IDLE_TIMEOUT=abc)"` then assert `^HINT:` (mirroring the `DISPATCH_LOG_LEVEL=nonsense` test at lines 298-306).
+
+**Stub-`opencode` harness to extend for the idle-kill / no-false-kill tests** (`tests/test-gsd-dispatch.sh` lines 333-400) — this is the closest analog for the two new stubbed-run tests. Existing stub:
 ```bash
-OUT_PM="$(run_dry "$FIX_H3" 1 MODE=pattern-map)"
-```
-then assert `DRY_RUN: MODE=pattern-map` appears in output (same grep-for-`^DRY_RUN: MODE=` idiom already used implicitly by the key-presence loop at line 141-147, which checks the literal string `DRY_RUN: MODE=` exists but not its value — a new pattern-map-specific test should additionally assert the value itself, following the style of the `wave notation '6.2'` assertion at lines 182-189):
-```bash
-OUT_62="$(run_dry "$FIX_H3" 6.2)"
-RC_62=$?
-if [[ $RC_62 -eq 0 ]] && printf '%s\n' "$OUT_62" | grep -q '^DRY_RUN: PHASE=6.2'; then
-  pass "wave notation '6.2' passes format gate and reaches DRY_RUN"
-else
-  fail "wave notation '6.2': rc=$RC_62 output=$OUT_62"
+cat > "$STUB_BIN/opencode" <<EOF
+#!/bin/bash
+echo "STUB_STDOUT_MARKER dispatch-complete"
+echo "STUB_STDERR_MARKER debug-stream" >&2
+if [[ -n "\${STUB_ARGS_OUT:-}" ]]; then
+  printf '%s\n' "\$@" > "\$STUB_ARGS_OUT"
 fi
+exit 0
+EOF
 ```
-This also validates that an invalid MODE is still rejected — mirror the `*)` case error path in `gsd-dispatch.sh` (lines 115-118) by adding a rejection test analogous to `assert_fail_with_hint` (lines 150-165) if desired, though this is optional since MODE validation logic itself is exercised implicitly by any passing dry-run test.
+Two new stub **variants** (RESEARCH Decision 4): (1) write one marker line then `sleep 60` (never exits) → run with `DISPATCH_IDLE_TIMEOUT=5`, assert exit **125** + idle banner + `-debug.log` exists; (2) write a marker every 1-2s for ~12s then `exit 0` → run with `DISPATCH_IDLE_TIMEOUT=5`, assert exit **0** (no false kill). Follow the existing `trap ... EXIT` cleanup at line 35 and add `pkill -P`/self-terminate cleanup for the stray hanging stub process (Pitfall #6 in the phase).
+
+**`run_with_timeout` unit seam** (RESEARCH Decision 4 #3) — a tiny harness invoking `run_with_timeout 3 sleep 30` with `IDLE_SECS`/inert temp log → exit 125 in ≈3s; and `run_with_timeout 3 true` → returns 0 and kills both watchers cleanly (pipe-hold regression). This is a genuinely new test style (no prior unit test calls `run_with_timeout` in isolation) but reuses the same `pass`/`fail` helpers (lines 31-32) and tmp dir fixture pattern.
+
+**Fail-accounting convention** — end the file exactly as now (lines 409-414): print `── 結果: N PASS / N FAIL ──`, `exit 1` if `FAIL_COUNT > 0`. Never break this tail.
+
+### 3. `DEVELOPMENT-WORKFLOW.md` — docs delta (8.3)
+
+**Analog:** itself — the timeout contract sections.
+
+**"三層超時保護" table to extend to four rows** (`DEVELOPMENT-WORKFLOW.md` lines 391-395):
+```markdown
+| 操作 | 超時時限 | 原因 |
+|------|--------|------|
+| `opencode run` | 3600s (1小時) | 派工通常 5-30 分鐘，給予緩衝 |
+| `curl` (檢查) | 5s | 網路檢查通常 <1s |
+| `git diff` | 無明確超時 | git repo 無響應時降級訊息 |
+```
+Becomes four rows: `opencode run` hard 3600s, **soft idle 600s (default)**, `curl` 5s, `git diff` degraded — and the "錯誤 3: Timeout (exit 124)" section (lines 437-447) gains an exit-125 note and `DISPATCH_IDLE_TIMEOUT` mention. Keep the document's traditional-Chinese + code-block style.
 
 ## Shared Patterns
 
-### Conditional CLI flag pattern
-**Source:** `scripts/gsd-dispatch.sh` lines 305-307 (`${VARIANT:+--variant "$VARIANT"}`, `${SERVER_URL:+--attach "$SERVER_URL"}`)
-**Apply to:** any new debug-log CLI flags added to the `opencode run` invocation for 8.1, if made conditionally togglable via env var.
+### Env-var-validated config idiom
+**Source:** `scripts/gsd-dispatch.sh` lines 116-124 (`DISPATCH_LOG_LEVEL` case block), and the `${VAR:-default}` chain at lines 90-116.
+**Apply to:** `DISPATCH_IDLE_TIMEOUT` — same `case ... *) echo "✗ ..." ; echo "HINT: ..." ; exit 1 ;; esac` shape, `0`-disables semantics, header-doc line, DRY_RUN surfacing. This is how every tunable knob in this script is declared; 8.3 must not introduce a hardcoded constant (Pitfall #8).
 
-### MODE-branch four-touch-point pattern
-**Source:** `scripts/gsd-dispatch.sh` — every existing MODE (research/plan/check/revise/execute/code-review/verify) touches exactly four places in the file: (1) `case "$MODE"` GSD_COMMAND mapping (~line 107-119), (2) `show_usage()` (~line 128-140), (3) post-dispatch output-file discovery `if/elif` chain (~line 380-439), (4) "下一步(軍師)" next-step hints `if/elif` chain (~line 444-474).
-**Apply to:** `MODE=pattern-map` — all four touch points must be added for consistency; missing any one leaves an existing structural symmetry broken (e.g. help text mentions a mode with no next-step hint).
+### Pipe-hold-discipline for background watchers
+**Source:** `scripts/gsd-dispatch.sh` lines 64-84 — every background subshell fd is `>/dev/null 2>&1`, and the watcher is `kill -TERM`'d by PID (`|| true`) on completion.
+**Apply to:** the new `_idle_watch` second watcher verbatim. It must not inherit the `| tee` pipe or the `2>>` debug stream; must be killed by PID in `run_with_timeout`'s cleanup. This is the highest-risk regression surface (Pitfall #1).
 
-### Read-only-mode prompt template skeleton
-**Source:** `prompts/research.md` (full file, 32 lines) and `prompts/check.md` (full file, 45 lines) — both structurally identical: role statement → working-dir/phase/date header → ordered "read first" list → `{{PHASE_SECTION}}` block → numbered task questions → explicit `Output: write ...` line with phase-dir-discovery instruction → required-sections list → closing read-only constraint + summary-on-completion instruction.
-**Apply to:** `prompts/pattern-map.md` — follow this skeleton exactly; substitute the "read first" list and task questions with the pattern-mapping equivalent (per Decision 3, mirror the local `gsd-pattern-mapper` subagent's responsibilities).
+### Distinct exit-code contract (124/125/130/143)
+**Source:** `scripts/gsd-dispatch.sh` lines 345-349 + `scripts/dispatch-with-retry.sh` lines 53-60 (`_is_non_retryable` treats 124 retryable, 130/143 non-retryable); RESEARCH Decision 3.
+**Apply to:** the idle-kill must map to **125** (unclaimed, retryable-by-fallthrough) — never 143 (would read as user-interrupt to the retry wrapper) and never 124 (would lie "3600s exceeded"). `dispatch-with-retry.sh` needs **zero changes**. The marker file disambiguation (`.idle-fired`) is the mechanism.
+```bash
+if [[ "$rc" -eq 130 || "$rc" -eq 143 ]]; then
+  return 0
+fi
+if [[ "$rc" -eq 124 ]]; then
+  return 1
+fi
+```
+
+### Byte-size liveness, never line-count
+**Source:** `scripts/gsd-dispatch.sh` lines 413-415 (the `\r` overwrite warning) and lines 357-367 (log-size checks via `wc -c < file || echo 0`).
+**Apply to:** `_idle_watch` polls `wc -c` byte sizes of BOTH `$LOG_FILE` and `$DEBUG_LOG_FILE`; stall only when both are flat for ≥ `DISPATCH_IDLE_TIMEOUT`. The `wc -c < file 2>/dev/null || echo 0` fallback idiom (lines 358, 362, 366) is the exact guard to reuse for missing-file tolerance.
+
+### `set -euo pipefail` defensive guards in subshells
+**Source:** `scripts/gsd-dispatch.sh` line 53 (`set -euo pipefail`) and the `2>/dev/null || true` guards throughout (e.g. `mkdir`/`wc`/`find`).
+**Apply to:** every command inside `_idle_watch` that can return nonzero (Pitfall #7) — the same `|| true` style already used in `run_with_timeout` (lines 83-84).
 
 ## No Analog Found
 
-None — all 5 files/changes in this scope have a close, structurally exact analog already in the codebase.
+None — 8.3 is scoped entirely to editing 3 existing files (`8-RESEARCH.md` Decision 5 hard-bounds it there). Every pattern is self-referential (extend each file's own conventions).
+Two implementation notes are **novel** (no direct in-file precedent) and rely on RESEARCH.md standing in:
+1. **The `.idle-fired` marker-file mechanism** — the codebase has no prior marker-file-disambiguation precedent; `8-RESEARCH.md` Decision 3 / Q5 provides the design and rationale. The planner should treat RESEARCH.md, not an existing code analog, as the authority here.
+2. **A standalone `run_with_timeout` unit seam** — `tests/test-gsd-dispatch.sh` has never called `run_with_timeout` in isolation (all tests go through the full script); RESEARCH Decision 4 #3 defines this new test shape.
 
 ## Metadata
 
-**Analog search scope:** `scripts/gsd-dispatch.sh`, `scripts/gsd-dispatch-debug.sh`, `prompts/*.md`, `tests/test-gsd-dispatch*.sh`, `/Users/bryan/.claude/agents/gsd-pattern-mapper.md`
-**Files scanned:** 4 primary target files + 7 existing prompt templates + 1 pattern-mapper agent definition
-**Pattern extraction date:** 2026-08-20
-**Out of scope (not analyzed):** 8.3 soft idle timeout — deferred per CONTEXT.md Decision 1, will get its own pattern-mapping pass (dispatched via the new `MODE=pattern-map` this phase delivers) in a later planning pass (`08-02-PLAN.md`).
+**Analog search scope:** `/Users/bryan/Documents/gsd-addon/scripts/gsd-dispatch.sh`, `/Users/bryan/Documents/gsd-addon/scripts/dispatch-with-retry.sh`, `/Users/bryan/Documents/gsd-addon/tests/test-gsd-dispatch.sh`, `/Users/bryan/Documents/gsd-addon/DEVELOPMENT-WORKFLOW.md`
+**Files scanned:** 4 primary files (gsd-dispatch.sh 541 lines, dispatch-with-retry.sh 112, test-gsd-dispatch.sh 414, DEVELOPMENT-WORKFLOW.md ~683) + `08-CONTEXT.md`, `8-RESEARCH.md`, `8-SUMMARY.md`, prior `07-PATTERNS.md` (house style)
+**Pattern extraction date:** 2026-08-21
+**Out of scope (not pattern-mapped, already shipped):** 8.1 debug-log visibility, 8.2 `MODE=pattern-map` — both implemented/committed per `8-SUMMARY.md`; the previous version of this file covered them. This revision targets the remaining 8.3 only.

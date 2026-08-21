@@ -252,7 +252,7 @@
 
 **時間**: 2026-08-20 起
 
-**Plans:** 1 plan（8.1+8.2；8.3 待研究後於 08-02 補上）
+**Plans:** 2 plans（08-01 + 08-02）
 
 Plans:
 - [ ] 08-01-PLAN.md — debug log 可視性（--print-logs/--log-level + 獨立 debug log）+ 新增 MODE=pattern-map 派工模式（prompts/pattern-map.md + 四處 MODE 接點 + debug 工具/測試同步）[Wave 1, tracer]
@@ -282,7 +282,7 @@ Plans:
 - [ ] 派工失敗或卡住時，debug log 提供足夠的內部追蹤證據（不再是本次診斷遇到的「完全沒有線索」）
 - [ ] `gsd-dispatch MODE=pattern-map <phase>` 可正常運作，產出 PATTERNS.md
 - [ ] 卡住的派工在軟性閾值內被偵測並終止，不再需要等到 3600 秒硬性上限或人工介入
-- [ ] 既有測試套件（44 個斷言）+ 新增測試全數通過
+- [ ] 既有測試套件（50 個斷言）+ 新增測試全數通過
 - [ ] 已安裝副本與 source repo 同步（`bash install.sh` 驗證，避免重演 Phase 7 執行期間的 source/install drift）
 
 ---
