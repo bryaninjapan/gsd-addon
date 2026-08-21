@@ -1,19 +1,19 @@
 ---
 phase: "08"
 plan: "08"
-status: "Planning"
+status: "Complete"
 milestone: "1.2+"
-milestone_status: "Complete + Phase 7 Complete, Phase 8 Started"
-last_activity: "2026-08-20"
+milestone_status: "Complete + Phase 7-8 Complete"
+last_activity: "2026-08-21"
 ---
 
 # GSD Addon — State
 
 **Current Milestone**: 1.2 ✅ Complete — Dispatch System Resilience & Retry Mechanism  
-**Current Phase**: 08 — Dispatch Reliability Hardening 🔄 **PLANNING**
-**Current Plan**: not yet written — see Phase 08 deliverables below
-**Status**: Phase 8 initiated from `/gsd-debug` findings (opencode-not-auto-exit); ROADMAP updated, execution not yet started
-**Last Activity**: 2026-08-20
+**Current Phase**: 08 — Dispatch Reliability Hardening ✅ **COMPLETE**
+**Current Plan**: 08-01-PLAN.md + 08-02-PLAN.md (both executed, commit e034ccb)
+**Status**: Phase 8 complete — debug-log visibility (8.1) + MODE=pattern-map dispatch (8.2) + soft idle timeout (8.3) all shipped
+**Last Activity**: 2026-08-21
 
 ## Current Position
 
@@ -24,7 +24,7 @@ Milestone 1.2 complete + Phase 6-8 (Advanced Dispatch):
 - Phase 05 ✅: Integration & Testing
 - Phase 06 ✅: Debug Tool (Layer 1-4) + Layer 5 Diagnosis
 - Phase 07 ✅: Cross-Runtime Dispatch Robustness (complete + verified)
-- Phase 08 🔄: Dispatch Reliability Hardening (debug log visibility + pattern-map dispatch mode + soft idle timeout)
+- Phase 08 ✅: Dispatch Reliability Hardening (debug log visibility + pattern-map dispatch mode + soft idle timeout) — commit e034ccb
 
 Phase 08 deliverables (in progress):
 - Trigger ✅: `/gsd-debug opencode-not-auto-exit` root-cause diagnosis (`.planning/debug/opencode-not-auto-exit.md`) — external opencode CLI bug, non-deterministic, matches upstream issues #17516/#3213/#32335/#8203/#3273/#35207
