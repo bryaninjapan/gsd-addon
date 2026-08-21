@@ -386,15 +386,16 @@ RETRY=true gsd-dispatch <phase>
 
 ### 超時設置
 
-派工包含三層超時保護，防止永久卡住：
+派工包含四層超時保護，防止永久卡住：
 
 | 操作 | 超時時限 | 原因 |
 |------|--------|------|
-| `opencode run` | 3600s (1小時) | 派工通常 5-30 分鐘，給予緩衝 |
+| `opencode run` (硬性) | 3600s (1小時) | 派工通常 5-30 分鐘，給予緩衝 |
+| `opencode run` 軟性 idle | 600s (預設, 可設 DISPATCH_IDLE_TIMEOUT) | 日誌停止增長超過閾值即判定卡住並提前終止 |
 | `curl` (檢查) | 5s | 網路檢查通常 <1s |
 | `git diff` | 無明確超時 | git repo 無響應時降級訊息 |
 
-超時不會誤觸發：正常派工遠小於 3600s，網路檢查遠小於 5s。
+超時不會誤觸發：正常派工遠小於 3600s，網路檢查遠小於 5s。軟性 idle 的 600s 預設值遠高於已觀察到的派工最長合理靜默期（~2.5 分鐘），因此正常長時間思考或大型 tool call 不會被誤殺；`DISPATCH_IDLE_TIMEOUT=0` 可完全停用 idle 層（回溯相容）。
 
 ### 常見錯誤與排查
 
@@ -450,6 +451,23 @@ tail -50 ~/.claude/gsd-addon/.planning/soldier-logs/phase-*.log | grep -A5 "超�
 
 # 3. 使用 RETRY=true 重試
 RETRY=true gsd-dispatch <phase>
+```
+
+#### 錯誤 4: Idle Timeout (exit 125)
+
+```
+✗ IDLE TIMEOUT: 日誌已停止增長,判定卡住並提前終止 (600s)
+```
+
+**原因**: `opencode` 進程在工作完成後未自動退出（上游非決定性 bug，見 Backlog 999.1），log 已停止增長但進程仍在 — 與 exit 124（真的跑滿 3600s）不同。
+
+**排查**:
+```bash
+# 1. 確認是 idle 而非 3600s：看 stderr debug log 最後時間戳
+# 2. 檢視 debug log 確認是否卡在單一 tool call 讀取
+tail -50 ~/.claude/gsd-addon/.planning/soldier-logs/phase-*-debug.log
+# 3. 調整閾值（預設 600s；0=停用 idle watcher）
+DISPATCH_IDLE_TIMEOUT=300 RETRY=true gsd-dispatch <phase>
 ```
 
 ### 如何排查 Log 檔案
