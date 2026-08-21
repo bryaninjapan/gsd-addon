@@ -25,6 +25,7 @@
 #   RUNTIME_DIR  專案根目錄覆寫(最高優先順位,與 GSD Core 一致)
 #   DISPATCH_DRY_RUN  非空時僅解析+驗證,印出 DRY_RUN 區塊後退出(不派工)
 #   DISPATCH_LOG_LEVEL  opencode debug log 等級:DEBUG(預設)|INFO|WARN|ERROR
+#   DISPATCH_IDLE_TIMEOUT  軟性 idle 逾時秒數:600(預設)|非負整數秒|0=停用 idle watcher
 #
 # 範例:
 #   ./scripts/gsd-dispatch.sh 7
@@ -34,6 +35,7 @@
 #   MODE=check ./scripts/gsd-dispatch.sh 2
 #   ./scripts/gsd-dispatch.sh 6.3 opencode/kimi-k2.6
 #   SERVER_URL=http://localhost:4096 TARGET_DIR=/etf-project ./scripts/gsd-dispatch.sh 8
+#   DISPATCH_IDLE_TIMEOUT=300 MODE=plan ./scripts/gsd-dispatch.sh 8
 #
 # 注意:MODE=plan 一次只會產出「下一份」缺的 PLAN.md(gsd-plan-phase 的標準行為
 # 是規劃整個 phase 的所有 plan)。若某個 phase 已經有部分 PLAN.md 在磁碟上
@@ -64,26 +66,109 @@ run_with_timeout() {
   # Watcher fds are redirected to /dev/null so that, even if this watcher (or its
   # `sleep` child) is still alive, it can never hold upstream pipe fds open — which
   # would otherwise keep a `| tee` downstream from reaching EOF after the command
-  # finishes naturally (08-01 Task 1 stub-E2E fix).
+  # finishes naturally (08-01 Task 1 stub-E2E fix). The idle watcher must follow
+  # the same discipline so it too can never hold the pipe open (8.3, Pipe-hold #1).
   ( sleep "$secs" && kill -TERM "$cmd_pid" 2>/dev/null ) >/dev/null 2>&1 &
   local watcher_pid=$!
+  local idle_watcher_pid=""
   local exit_code=0
+  # Optional second watcher: soft idle timeout. When both log files stop growing
+  # for IDLE_SECS seconds, it writes a marker and TERMs the child, so a dispatch
+  # that has genuinely finished (upstream opencode auto-exit bug) is cut short
+  # long before the 3600s hard timeout. Guarded on non-empty IDLE_MARKER so an
+  # unset env never spawns the watcher.
+  IDLE_SECS="${IDLE_SECS:-0}"
+  IDLE_LOG_FILES="${IDLE_LOG_FILES:-}"
+  IDLE_MARKER="${IDLE_MARKER:-}"
+  if [[ "$IDLE_SECS" -gt 0 && -n "$IDLE_LOG_FILES" && -n "$IDLE_MARKER" ]]; then
+    rm -f "$IDLE_MARKER" 2>/dev/null || true
+    ( _idle_watch "$IDLE_SECS" "$IDLE_LOG_FILES" "$IDLE_MARKER" "$cmd_pid" ) >/dev/null 2>&1 &
+    idle_watcher_pid=$!
+  fi
   if wait "$cmd_pid" 2>/dev/null; then
     exit_code=0
   else
-    # wait 回傳 128+15=143(SIGTERM)代表被逾時終止,統一映射成 124
+    # wait 回傳 128+15=143(SIGTERM)代表被 watcher 終止。此刻 exit_code 仍是
+    # 原始 143、marker 仍存在(尚未被消費),所以在任何 124 強制轉換之前判斷:
+    # 若 idle marker 存在 => 是 idle watcher 終止,映射成 125(區隔「卡住」與
+    # 「跑滿 3600s」);否則 => 真正的硬性逾時,維持 124(此等價不能變)。
     exit_code=$?
-    [[ "$exit_code" -eq 143 ]] && exit_code=124
+    if [[ "$exit_code" -eq 143 ]]; then
+      if [[ -n "$IDLE_MARKER" && -f "$IDLE_MARKER" ]]; then
+        exit_code=125                        # idle-kill(卡住,marker 存在)
+        rm -f "$IDLE_MARKER" 2>/dev/null || true
+      else
+        exit_code=124                        # 真正的硬性逾時 / 非 idle SIGTERM
+      fi
+    fi
   fi
-  # Kill the watcher now that the command has finished, so this function returns
+  # Kill both watchers now that the command has finished, so this function returns
   # promptly instead of waiting out the full $secs sleep on natural completion.
   # (The prior form targeted the watcher's process group via "-$watcher_pid",
   # which silently failed under non-interactive bash where the watcher is not a
   # process-group leader, leaving the timeout lingering for the whole window.)
-  kill -TERM "$watcher_pid" 2>/dev/null || true
+  kill -TERM "$watcher_pid" ${idle_watcher_pid:+-TERM "$idle_watcher_pid"} 2>/dev/null || true
   wait "$watcher_pid" 2>/dev/null || true
+  [[ -n "$idle_watcher_pid" ]] && wait "$idle_watcher_pid" 2>/dev/null || true
+  # Cleanup path: never leave a stale marker behind in the target tree.
+  if [[ -n "$IDLE_MARKER" ]]; then
+    rm -f "$IDLE_MARKER" 2>/dev/null || true
+  fi
   return "$exit_code"
 }
+
+# ---- 軟性 idle timeout watcher ----
+# 背景輪詢兩個 log 檔的位元組大小;當兩個檔都 >= <secs> 秒沒有位元組增長時,
+# 寫入 marker 並 kill -TERM <cmd_pid>,判定派工卡住並提前終止。只以 wc -c 的
+# 位元組大小判斷(不 grep/tail/數行數——\r 進度 spinner 會讓行數計數失準)。
+# 尚未存在的檔視為 size 0(不視為卡住,避免誤殺慢啟動的派工);只有在「上一個
+# 觀察到的位元組數」與本次相同(未增長)時才推進卡住時鐘——因此第一個 poll 是
+# 觀察/寬限期,之後持續無增長 >= secs 才觸發。
+# fds 全部導向 /dev/null;由 run_with_timeout 以 PID 終止並 reap,絕不 hold pipe。
+# 僅用位置參數 / env(無 -A,相容 bash 3.2)。
+_idle_watch() {
+  local secs="$1" log_spec="$2" marker="$3" cmd_pid="$4"
+  local poll="${IDLE_POLL:-30}"
+  local -a files=()
+  local -a prev_size=()
+  local -a last_growth=()
+  local f size now delta newest i
+  for f in $log_spec; do
+    files+=("$f")
+    prev_size+=(-1)      # -1 = 尚未觀察
+    last_growth+=(0)
+  done
+  while :; do
+    sleep "$poll" 2>/dev/null || true
+    now="$(date +%s 2>/dev/null || echo 0)" || true
+    newest=-1
+    for i in "${!files[@]}"; do
+      f="${files[$i]}"
+      size="$(wc -c < "$f" 2>/dev/null || echo 0)" || true
+      # 位元組數與上次不同 => 有增長,重設該檔的卡住時鐘
+      if [[ "${prev_size[$i]}" -ne "$size" ]]; then
+        prev_size[$i]="$size"
+        last_growth[$i]="$now"
+      fi
+      # 取「最近一次活動(last_growth 的最大值)」:任何一個檔近期有增長就不判定卡住。
+      # 只有當所有檔(士兵 + debug)都靜止 >= secs 才 fir——「兩者都 flat」的語義。
+      if [[ "$newest" -eq -1 || "${last_growth[$i]}" -gt "$newest" ]]; then
+        newest="${last_growth[$i]}"
+      fi
+    done
+    # 所有檔至少被觀察過一次(首次 poll 已設 last_growth=now)才可能判定卡住
+    if [[ "$newest" -gt 0 ]]; then
+      delta=$(( now - newest ))
+      if [[ "$delta" -ge "$secs" ]]; then
+        printf x > "$marker" 2>/dev/null || true
+        kill -TERM "$cmd_pid" 2>/dev/null || true
+        exit 0
+      fi
+    fi
+  done
+}
+
+
 
 # ---- 參數 ----
 PHASE="${1:-}"
@@ -122,6 +207,12 @@ case "$DISPATCH_LOG_LEVEL" in
     exit 1
     ;;
 esac
+DISPATCH_IDLE_TIMEOUT="${DISPATCH_IDLE_TIMEOUT:-600}"
+if ! echo "$DISPATCH_IDLE_TIMEOUT" | grep -Eq '^[0-9]+$'; then
+  echo "✗ DISPATCH_IDLE_TIMEOUT 必須是非負整數(秒),0=停用 idle watcher,得到: $DISPATCH_IDLE_TIMEOUT"
+  echo "HINT: DISPATCH_IDLE_TIMEOUT=300 gsd-dispatch ${PHASE}  (預設 600s;0 停用 idle watcher)"
+  exit 1
+fi
 
 # 選擇指令(GSD_COMMAND 僅供顯示/log 用,實際派工一律用 prompts/<mode>.md 範本)
 case "$MODE" in
@@ -273,6 +364,7 @@ if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   echo "DRY_RUN: LOG_FILE=$LOG_FILE"
   echo "DRY_RUN: DEBUG_LOG_FILE=$DEBUG_LOG_FILE"
   echo "DRY_RUN: LOG_LEVEL=$DISPATCH_LOG_LEVEL"
+  echo "DRY_RUN: IDLE_TIMEOUT=$DISPATCH_IDLE_TIMEOUT"
   echo "DRY_RUN: PHASE=$PHASE"
   echo "DRY_RUN: MODE=$MODE"
   echo "DRY_RUN: PHASE_SECTION_LINES=$(printf '%s\n' "$PHASE_SECTION" | grep -c '')"
@@ -326,6 +418,10 @@ if [[ -n "$SERVER_URL" ]]; then
 fi
 
 # Timeout: 3600s(1 小時)避免伺服器無回應導致腳本永不返回，逾時回傳 exit code 124
+# 軟性 idle timeout 疊加在硬性 timeout 之下(run_with_timeout 內部的第二個 watcher):
+# 兩個 log(士兵 + debug)都停止增長 >= DISPATCH_IDLE_TIMEOUT 秒即判定卡住並提前
+# SIGTERM,映射成 exit 125(與 124「跑滿 3600s」區隔)。這裡把 idle 設定餵給
+# run_with_timeout 讀取的 env;0 秒 = 停用 idle watcher。
 # Capture the dispatch exit code without letting set -e abort the script
 DISPATCH_RC=0
 (
@@ -333,6 +429,9 @@ DISPATCH_RC=0
   # --print-logs/--log-level 讓 opencode 的 debug 流輸出到 stderr,再以 2>> 導進獨立的
   # DEBUG_LOG_FILE;士兵 log 仍只收 stdout。2>> 必須掛在 inner command(而非外層 2>&1),
   # 否則 debug 流會混進士兵 log,兩者的分流就失效了(I1)。
+  IDLE_SECS="$DISPATCH_IDLE_TIMEOUT" \
+  IDLE_LOG_FILES="$LOG_FILE $DEBUG_LOG_FILE" \
+  IDLE_MARKER="${LOG_DIR}/.idle-fired" \
   run_with_timeout 3600 opencode run \
     -m "$MODEL" \
     --print-logs \
@@ -343,9 +442,11 @@ DISPATCH_RC=0
 ) 2>&1 | tee "$LOG_FILE" || DISPATCH_RC=$?
 
 if [[ $DISPATCH_RC -ne 0 ]]; then
-  [[ $DISPATCH_RC -eq 124 ]] \
-    && echo "✗ TIMEOUT: opencode did not finish within 3600s (exit 124)" \
-    || echo "✗ opencode exited with code $DISPATCH_RC"
+  [[ $DISPATCH_RC -eq 125 ]] \
+    && echo "✗ IDLE TIMEOUT: 日誌已停止增長,判定卡住並提前終止 (${DISPATCH_IDLE_TIMEOUT}s, exit 125)" \
+    || { [[ $DISPATCH_RC -eq 124 ]] \
+         && echo "✗ TIMEOUT: opencode did not finish within 3600s (exit 124)" \
+         || echo "✗ opencode exited with code $DISPATCH_RC"; }
 fi
 # Continue to liveness checks regardless
 
@@ -364,6 +465,9 @@ if [[ $LOG_SIZE -eq 0 ]]; then
 else
   echo "✓ log 檔大小: $LOG_SIZE bytes"
   echo "  debug log 大小: $(wc -c < "$DEBUG_LOG_FILE" 2>/dev/null || echo 0) bytes"
+  if [[ $DISPATCH_RC -eq 125 || -f "${LOG_DIR}/.idle-fired" ]]; then
+    echo "  idle-timeout fired: 派工因日誌停止增長而被提前終止 (${DISPATCH_IDLE_TIMEOUT}s 閾值)"
+  fi
 fi
 
 # ---- Liveness 檢查 2:server session 數(若有 attach) ----
