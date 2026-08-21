@@ -250,40 +250,42 @@
 - 修復使用者全域 `~/.config/opencode/opencode.json` 裡失效的 `pencil` MCP 設定——該檔案不在任何 git repo 內，2026-08-20 已直接手動修復（`enabled: false`）。
 - 追蹤上游 opencode issue／視復發頻率評估釘住版本——非規劃工作，記錄於 TODO 與 wiki，不排入 phase。
 
-**時間**: 2026-08-20 起
+**狀態**: ✅ COMPLETE (commit e034ccb)
 
-**Plans:** 2 plans（08-01 + 08-02）
+**時間**: 2026-08-20 ~ 2026-08-21
+
+**Plans:** 2 plans（08-01 ✅ + 08-02 ✅）
 
 Plans:
-- [ ] 08-01-PLAN.md — debug log 可視性（--print-logs/--log-level + 獨立 debug log）+ 新增 MODE=pattern-map 派工模式（prompts/pattern-map.md + 四處 MODE 接點 + debug 工具/測試同步）[Wave 1, tracer]
-- [ ] 08-02-PLAN.md — 軟性 idle timeout（8.3）：待 08-01 執行 + `bash install.sh` 重新安裝後，先以 `MODE=research` 與新的 `MODE=pattern-map` 派工調研，再由 gsd-planner 撰寫（見 08-CONTEXT.md Decision 1）
+- [x] 08-01-PLAN.md ✅ — debug log 可視性（--print-logs/--log-level + 獨立 debug log）+ 新增 MODE=pattern-map 派工模式（prompts/pattern-map.md + 四處 MODE 接點 + debug 工具/測試同步）[Wave 1, tracer] — commit 6adb230
+- [x] 08-02-PLAN.md ✅ — 軟性 idle timeout（8.3）：research + pattern-map 派工完成，08-02-PLAN.md 寫成，執行完成 — commit e034ccb
 
 ### 任務清單
 
 #### 8.1 派工 Debug 可視性
 
-- [ ] `gsd-dispatch.sh` 呼叫 opencode 時加上 `--print-logs --log-level DEBUG`（或等效旗標），輸出導向獨立的 debug log，與現有的士兵 log 分開
-- [ ] 確認新增旗標不影響現有的 liveness 檢查／越界檢查／log 路徑邏輯
+- [x] `gsd-dispatch.sh` 呼叫 opencode 時加上 `--print-logs --log-level DEBUG`（或等效旗標），輸出導向獨立的 debug log，與現有的士兵 log 分開 ✅
+- [x] 確認新增旗標不影響現有的 liveness 檢查／越界檢查／log 路徑邏輯 ✅
 
 #### 8.2 Pattern-map 派工模式
 
-- [ ] 新增 `prompts/pattern-map.md`（比照 `prompts/research.md`／`prompts/check.md` 的格式，內容比照本地 `gsd-pattern-mapper` subagent 的職責：分析現有程式碼、產出 PATTERNS.md）
-- [ ] `gsd-dispatch.sh` 新增 `MODE=pattern-map` 分支，串進既有的 MODE 驗證／usage／log 路徑機制
-- [ ] `gsd-dispatch-debug.sh` 與相關測試同步更新，涵蓋新 MODE
+- [x] 新增 `prompts/pattern-map.md`（比照 `prompts/research.md`／`prompts/check.md` 的格式，內容比照本地 `gsd-pattern-mapper` subagent 的職責：分析現有程式碼、產出 PATTERNS.md） ✅
+- [x] `gsd-dispatch.sh` 新增 `MODE=pattern-map` 分支，串進既有的 MODE 驗證／usage／log 路徑機制 ✅ (4 touch points)
+- [x] `gsd-dispatch-debug.sh` 與相關測試同步更新，涵蓋新 MODE ✅ (by-name prompt check)
 
 #### 8.3 軟性 Idle Timeout
 
-- [ ] 研究：在現有 3600 秒硬性 `run_with_timeout` 之下，設計「log 檔案 N 分鐘沒有新內容即判定卡住並主動終止」的偵測機制——需要決定 N 的合理值、是否依 MODE（research/plan/execute 等預期耗時差異很大）採不同閾值、如何避免誤殺仍在合理長任務中的派工
-- [ ] 依研究結果實作軟性 idle timeout，疊加在現有硬性 timeout 之下（不取代）
-- [ ] 測試覆蓋：模擬「log 停止增長超過閾值」與「log 持續增長」兩種情境
+- [x] 研究：在現有 3600 秒硬性 `run_with_timeout` 之下，設計「log 檔案 N 分鐘沒有新內容即判定卡住並主動終止」的偵測機制——決定 N=600s（預設），uniform across MODEs，exit 125 ✅
+- [x] 依研究結果實作軟性 idle timeout，疊加在現有硬性 timeout 之下（不取代）✅ `_idle_watch()` + `DISPATCH_IDLE_TIMEOUT`
+- [x] 測試覆蓋：模擬「log 停止增長超過閾值」與「log 持續增長」兩種情境 ✅ (40 PASS/0 FAIL)
 
 ### Phase 8 成功標準
 
-- [ ] 派工失敗或卡住時，debug log 提供足夠的內部追蹤證據（不再是本次診斷遇到的「完全沒有線索」）
-- [ ] `gsd-dispatch MODE=pattern-map <phase>` 可正常運作，產出 PATTERNS.md
-- [ ] 卡住的派工在軟性閾值內被偵測並終止，不再需要等到 3600 秒硬性上限或人工介入
-- [ ] 既有測試套件（50 個斷言）+ 新增測試全數通過
-- [ ] 已安裝副本與 source repo 同步（`bash install.sh` 驗證，避免重演 Phase 7 執行期間的 source/install drift）
+- [x] 派工失敗或卡住時，debug log 提供足夠的內部追蹤證據（不再是本次診斷遇到的「完全沒有線索」）✅ 08-01 task 2
+- [x] `gsd-dispatch MODE=pattern-map <phase>` 可正常運作，產出 PATTERNS.md ✅ 08-01 task 1
+- [x] 卡住的派工在軟性閾值內被偵測並終止，不再需要等到 3600 秒硬性上限或人工介入 ✅ 08-02 task 1-2 (exit 125, 600s default)
+- [x] 既有測試套件（50 個斷言）+ 新增測試全數通過 ✅ 40+7+11 PASS/FAIL (08-02: 40 PASS)
+- [x] 已安裝副本與 source repo 同步（`bash install.sh` 驗證，避免重演 Phase 7 執行期間的 source/install drift） ✅ 08-02 task 3
 
 ---
 
