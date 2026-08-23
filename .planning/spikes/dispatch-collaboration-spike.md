@@ -9,173 +9,179 @@
 
 ## Problem Statement
 
-### 當前架構瓶頸
+### 派工協作 Hang 問題
+
+當其他項目通過派工執行 GSD 指令時，面臨**反饋不可靠**的瓶頸：
+
 ```
-Workflow: Phase 8-02 (例)
-  
-Local (Claude Code):               Remote (opencode/deepseek)
-  |                                    |
-  +-- read ROADMAP                     |
-  |                                    |
-  +-- gsd-dispatch MODE=research -----→ [waiting for research...]
-  |    (blocking)                       |
-  |                                    ├─ analyze codebase
-  |                                    ├─ generate RESEARCH.md
-  |                                    └─ return
-  |                                    |
-  ← [receive RESEARCH.md]              |
-  |                                    |
-  +-- gsd-dispatch MODE=pattern-map -→ [waiting for pattern-map...]
-  |    (blocking)                       |
-  |                                    ├─ map analogs
-  |                                    ├─ generate PATTERNS.md
-  |                                    └─ return
-  |                                    |
-  ← [receive PATTERNS.md]              |
-  |                                    |
-  +-- read both, write PLAN.md         |
-  |    (local, not parallelizable)     |
+Local (Claude Code)              Remote (opencode/deepseek)
+    |                                |
+    +-- MODE=plan gsd-dispatch 8 --→ [士兵執行 gsd-planner]
+    |    (派工開始)                   |
+    |    [waiting for feedback...]   ├─ 分析 codebase (30s)
+    |    [waiting...]                ├─ 生成 PLAN.md (20s)
+    |    [waiting...]                ├─ 完成！
+    |    [hang 3600s...]             ❌ 無通知 → 進程不自動退出
+    |                                   (opencode 上游 bug)
+    |
+    ❌ 本地無法知道派工成功/失敗
+    ❌ 被迫等待 3600s 或人工介入
+    ❌ 其他項目無法可靠使用派工執行 GSD
 ```
 
-### 效率損失
-- **序列化等待**: 本地 Claude 在 dispatch 執行期間 idle
-- **時間複雜度**: O(research_time + pattern_map_time + plan_time)
-  - research: ~30-60s (complex domain analysis)
-  - pattern-map: ~20-40s (codebase traversal)
-  - plan: ~15-30s (synthesis)
-  - **total blocking**: 65-130s 純等待，期間無法做任何預處理
+### 症狀
+- **無實時反饋**: 派工執行中本地無進度信息
+- **進程 Hang**: opencode 完成後進程不退出（已知上游 bug）
+- **強制超時**: 本地必須等待 3600s 硬性 timeout 或人工終止
+- **不可恢復**: 派工中斷後無法恢復，必須重新開始
 
-### 機會分析
-多個獨立任務可以**並行啟動**：
-- Research 和 Pattern-map 互不依賴 ✓
-- Plan 寫作可預先 skeleton (目錄結構、格式) ✓
-- Plan-check 可早期開始 (增量驗證) ✓
+### 影響範圍
+- 🔴 **gsd-addon**: 可通過 install 本地使用 GSD，派工作為備選
+- 🔴 **soapwavehealing**: 完全依賴派工執行 GSD，目前不可靠
+- 🔴 **其他項目**: 想使用派工執行 GSD 的場景全部受阻
 
 ---
 
 ## Spike Hypothesis
 
-**假設 H1**: 並行派工能將序列化 65-130s 等待縮減為 ~max(research, pattern-map) ≈ 60s
+**H1 — 派工反饋可實現**: opencode 派工可通過 stream output / checkpoint files 實時反饋進度，本地能檢測完成
 
-**假設 H2**: 非同步 checkpoint 設計能讓本地 Claude 在等待時執行前置工作 (skeleton gen, validation setup)
+**H2 — Checkpoint 恢復可行**: 派工中斷後可通過保存的 checkpoint 恢復執行，而非重新開始
 
-**假設 H3**: 動態調度器 (優先級隊列 + 依賴管理) 能自動化複雜的協作流程，降低人工設計成本
+**H3 — Liveness 檢查有效**: 監測 opencode 進程和輸出，能自動檢測 hang 並強制終止
 
 ---
 
 ## Experiments
 
-### Exp 1: 並行派工驗證
-**Objective**: 測試同時發起多個 dispatch 是否會導致衝突或性能退化
+### Exp 1: 派工反饋機制驗證
+**Objective**: 驗證 opencode 派工能否提供即時反饋（進度 + 完成信號）
 
 **Design**:
 ```bash
-# Attempt parallel dispatch
-( DISPATCH_MODE=research gsd-dispatch 8 ) &
-( DISPATCH_MODE=pattern-map gsd-dispatch 8 ) &
-wait
+# Test 1: Stream output from dispatch
+MODE=research gsd-dispatch 8 2>&1 | tee dispatch-output.log
+# → Capture stdout/stderr in real-time
+# → Can local see RESEARCH.md generation progress?
 
-# Observe: exit codes, file conflicts, output correctness
+# Test 2: Checkpoint files as feedback
+# → Monitor .planning/phases/08-*/RESEARCH.md file mtime
+# → Can local detect file creation/completion?
+
+# Test 3: Exit code + output validation
+# → Does opencode return with correct exit code?
+# → Are output files present and complete?
 ```
 
 **Success Criteria**:
-- Both complete without `EACCES` / file-lock errors
-- Output files identical to sequential run
-- Wall-clock time ≈ max(seq1, seq2), not sum
+- [ ] Stdout/stderr streamed to local (not buffered)
+- [ ] Checkpoint files created/updated during execution
+- [ ] Exit code returned promptly (no hang)
+- [ ] Output files complete and correct
 
-**Risk**: opencode CLI or file I/O may not support concurrent writes to same checkout
+**Key Questions**:
+- opencode 是否 stream stdout，還是 buffer 到完成？
+- RESEARCH.md 是派工完成後才出現，還是逐步增長？
+- opencode 進程何時退出（成功/失敗）？
 
 ---
 
-### Exp 2: 非同步 Checkpoint 原型
-**Objective**: 設計一個 checkpoint 機制，讓本地工作流在等待遠端時不阻塞
+### Exp 2: Checkpoint 持久化設計
+**Objective**: 設計派工中斷恢復機制，支援 resume 而非重新開始
 
 **Concept**:
 ```
-Local writes: .planning/checkpoints/wave-N-request.json
-  ↓ (async, no wait)
-Remote reads checkpoints, executes, writes results
-  ↓
-Local polls checkpoints, reads results when ready, continues
+派工計畫: research → pattern-map → plan → plan-check
 
-Benefits:
-  - No blocking wait loops
-  - Local can prep next wave while remote runs
-  - Natural backpressure if remote falls behind
+Checkpoint 格式:
+{
+  "phase": 8,
+  "tasks": [
+    {"name": "research", "status": "done", "file": "RESEARCH.md"},
+    {"name": "pattern-map", "status": "done", "file": "PATTERNS.md"},
+    {"name": "plan", "status": "pending", "depends": ["research", "pattern-map"]},
+    {"name": "plan-check", "status": "waiting", "depends": ["plan"]}
+  ],
+  "timestamp": "2026-08-23T10:30:00Z"
+}
+
+恢復邏輯:
+  讀取 checkpoint → 識別已完成的 task → 跳過，從 plan 開始
 ```
 
 **Design Questions**:
-- Checkpoint file format (JSON? custom?)
-- Polling interval vs event-driven (file watch?)
-- Timeout/retry strategy for stale checkpoints
+- Checkpoint 存儲位置（`.planning/checkpoints/`？）
+- 格式（JSON / YAML / 自訂）
+- Resume 邏輯如何判斷「已完成」（file mtime? checksum?）
 
 **Success Criteria**:
-- E2E workflow completes with <30% overhead vs optimal async
-- Checkpoint recovery works after interruption
+- [ ] Checkpoint 格式清晰、易於驗證
+- [ ] Resume 邏輯正確識別完成的 task
+- [ ] Resume 後完成時間 < 50% full re-run
 
 ---
 
-### Exp 3: 動態調度器 PoC
-**Objective**: Build a minimal task scheduler that understands dependencies
+### Exp 3: Liveness 檢查 + 強制終止
+**Objective**: 檢測派工 hang，自動終止，防止 3600s 等待
 
-**Concept**:
-```yaml
-tasks:
-  research:
-    mode: research
-    depends_on: []
+**Design**:
+```bash
+# Liveness check loop
+monitor_dispatch() {
+  local pid=$1
+  local idle_threshold=300  # 5 min
+  local last_size=0
+  
+  while kill -0 $pid 2>/dev/null; do
+    # 檢查進程是否存活
+    current_size=$(stat -c%s dispatch.log)
     
-  pattern-map:
-    mode: pattern-map
-    depends_on: []
+    if [[ $current_size -eq $last_size ]]; then
+      idle_count=$((idle_count + 1))
+      if [[ $idle_count -ge $idle_threshold ]]; then
+        # Log 5 min 沒有增長 → hang → 終止
+        kill -TERM $pid
+        break
+      fi
+    else
+      idle_count=0
+      last_size=$current_size
+    fi
     
-  plan:
-    mode: plan
-    depends_on: [research, pattern-map]
-    # Can start only after both ^^ complete
-
-  plan-check:
-    mode: check
-    depends_on: [plan]
+    sleep 5
+  done
+}
 ```
 
-**PoC Scope**: 
-- Parse task DAG from YAML
-- Execute ready tasks in parallel (up to N workers)
-- Track completions, unblock dependents
-- Report critical path time
-
 **Success Criteria**:
-- PoC reduces wall-clock time vs naive sequence
-- DAG correctly prevents premature task starts
+- [ ] Hang 檢測準確（不誤殺正常運行的派工）
+- [ ] 終止時間 < 配置的閾值（通常 600s）
+- [ ] 清理邏輯正確（子進程、臨時文件都清理）
 
 ---
 
 ## Research Areas
 
-### 1. Current Dispatch Semantics
-**Q**: Can opencode handle concurrent file writes to the same checkout?
+### 1. OpenCode 派工模型
+**Q**: opencode 派工如何反饋進度？
 
-**A** (to investigate):
-- Run parallel `gsd-dispatch` to same target project
-- Check `.planning/` for conflicts
-- Review opencode CLI for file-locking primitives
+- [ ] stdout/stderr 是即時流還是 buffer？
+- [ ] 中間檔案何時對本地可見？
+- [ ] 進程何時退出（正常 + 異常）？
 
-### 2. Checkpoint Reliability
-**Q**: If a dispatch dies mid-execution, can we resume from checkpoint?
+### 2. 檔案系統可見性
+**Q**: 派工中途產生的檔案（RESEARCH.md）何時對本地可見？
 
-**A** (to investigate):
-- Design checkpoint format (what state to persist?)
-- Test resume after simulated failure
-- Compare vs full re-run time
+- [ ] NFS/共享存儲延遲？
+- [ ] 需要主動 `sync` 或 `stat` 刷新？
+- [ ] 檔案大小變化可作為進度指示？
 
-### 3. Local Preprocessing
-**Q**: What can gsd-plan-phase do in parallel while dispatch runs?
+### 3. 進程監控能力
+**Q**: 本地能否可靠監控遠端 opencode 進程狀態？
 
-**A** (to investigate):
-- Skeleton PLAN.md generation (headers, structure, placeholders)
-- Validation setup (CONTEXT.md partial build)
-- Next-phase lookahead (read ROADMAP, stage next inputs)
+- [ ] 進程 PID 映射關係？
+- [ ] 信號傳遞（SIGTERM）是否有效？
+- [ ] 清理邏輯（child process, temp files）？
 
 ---
 

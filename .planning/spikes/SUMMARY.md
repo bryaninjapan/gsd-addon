@@ -1,189 +1,128 @@
-# Spike Summary: GSD Dispatch 派工協作流程優化
+# Spike Summary: 派工協作可靠性 — 解決 Hang + 反饋問題
 
 **Date**: 2026-08-23  
-**Duration**: ~2 hours (research + Exp 1-2 design)  
-**Status**: ✅ COMPLETE — Recommendations ready
+**Status**: 🔄 IN PROGRESS (Exp 1-3 設計完成，待執行)
 
 ---
 
 ## Executive Summary
 
-**Problem**: gsd-plan-phase（本地 Claude）和 gsd-dispatch（遠端 opencode）序列化等待，導致 65-130s 純阻塞時間。
+**Real Problem**: 其他項目通過派工執行 GSD 指令時，**無法可靠反饋** — 派工執行中本地無進度，完成後進程 hang，被迫等待 3600s 或人工干預。
 
-**Finding**: 並行派工在架構上完全安全，可節省 **40% 時間**。
+**Root Cause**: opencode 派工執行完後進程不自動退出（已知上游 bug），加上本地無實時反饋機制。
 
-**Recommendation**: 
-1. **Phase 8**: 啟用並行派工 + 本地預處理 = **50%+ 總體提升**
-2. **Phase 9**: 可選的 checkpoint 框架（進階調度）
+**Solution Path**: 三層機制
+1. **派工反饋通道** — 即時反饋進度 + 完成信號
+2. **狀態 Checkpoint** — 中斷後可恢復執行
+3. **Liveness 檢查** — 自動檢測 hang 並強制終止
 
----
-
-## Findings
-
-### ✅ Exp 1: 並行派工安全
-
-**Analysis**: 靜態代碼審查 + 架構分析
-
-**結論**: 
-- 輸出檔案完全隔離（RESEARCH.md vs PATTERNS.md）
-- opencode 無全局鎖或 session mutex
-- 多個派工可安全並行執行
-
-**時間節省**: 
-```
-Sequential: research (60s) + pattern-map (40s) = 100s
-Parallel:   max(60s, 40s) = 60s
-Savings:    40s (40% 加速)
-```
-
-**Risk**: 🟢 LOW — 架構級別的隔離保障
+**Scope**: 並非優化性能，而是**確保派工可靠性**
 
 ---
 
-### ✅ Exp 2: 非同步 Checkpoint 設計
+## Why This Matters
 
-**Design**: 分層實現策略
+🔴 **現況**:
+- gsd-addon: 可本地使用 GSD，派工作備選
+- soapwavehealing: 完全依賴派工，目前不可靠 ❌
+- 其他項目: 想用派工執行 GSD 的場景全部受阻 ❌
 
-**Phase 1（簡單）**: 本地預處理
-```
-- Skeleton PLAN.md generation (~10s)
-- CONTEXT.md partial build (~10s)
-- Cost: <5 lines of shell
-- Benefit: +10-20% 額外加速
-- Risk: 🟢 LOW
-```
-
-**Phase 2-3（複雜）**: 完整 checkpoint 框架
-```
-- Requires checkpoint file protocol
-- Requires opencode-side changes
-- Cost: ~100-150 lines total
-- Benefit: +10-20% (if preprocessing insufficient)
-- Risk: 🟡 MEDIUM
-```
-
-**Recommendation**: 
-先實施 Phase 1（簡單且有明確收益），Phase 2-3 留給 Phase 9（可選）
+🟢 **Spike 目標**:
+- 讓所有項目能**可靠地**通過派工執行 GSD 指令
+- 不再依賴人工監控和強制超時
 
 ---
 
-### ⏸️ Exp 3: 調度器 PoC
+## Experiments
 
-**Status**: 分析完成，跳過完整 PoC
+### Exp 1: 派工反饋機制
+**問題**: opencode 派工能否提供即時反饋？
 
-**Finding**: 
-DAG 調度器（任務依賴管理）的複雜性超過當前派工流程的需求。Phase 8-02 只有 4 個任務（research, pattern-map, plan, plan-check），手工 MODE 序列已足夠。
+**驗證點**:
+- [ ] Stdout/stderr 是否實時流向本地（非 buffer）
+- [ ] Checkpoint 檔案（RESEARCH.md）何時對本地可見
+- [ ] Exit code 何時返回（派工完成時）
+- [ ] 進程何時退出（成功/失敗/hang）
 
-**When needed**: Phase 10+ 當派工任務數 > 10 時重新評估。
-
----
-
-## Recommendations
-
-### 立即可做（Phase 8）
-
-#### 1. 啟用並行派工
-**Change**: gsd-plan-phase 並行執行 MODE=research + MODE=pattern-map
-```bash
-# 現在
-MODE=research gsd-dispatch 8 && MODE=pattern-map gsd-dispatch 8 && MODE=plan gsd-dispatch 8
-
-# 改為
-( MODE=research gsd-dispatch 8 ) & ( MODE=pattern-map gsd-dispatch 8 ) & wait
-MODE=plan gsd-dispatch 8
-```
-
-**Benefit**: 40% 時間節省（100s → 60s）  
-**Effort**: ~10 行程式碼改動  
-**Risk**: 🟢 LOW（架構隔離保證安全）
-
-#### 2. 本地預處理（Exp 2 Phase 1）
-**Change**: 在等待 dispatch 期間，預先生成 PLAN.md skeleton
-```bash
-# T=0: Write wave-1-request.json + skeleton PLAN.md
-# T=0-60: Read RESEARCH.md (poll)
-# T=60: Finalize PLAN.md
-```
-
-**Benefit**: +10-20% 額外加速（可將 60s 降到 50s）  
-**Effort**: ~20-30 行   
-**Risk**: 🟢 LOW（純本地預處理）
-
-**Total benefit**: 100s → 50s = **50% 加速**
+**預期結果**: 
+- ✅ 反饋通道可用 → 本地能檢測派工進度 + 完成
+- ❌ 反饋不可用 → 需要設計替代方案（共享存儲 polling）
 
 ---
 
-### 後續可考慮（Phase 9+）
+### Exp 2: Checkpoint 恢復設計
+**問題**: 派工中斷後能否恢復而非重新開始？
 
-#### 1. Checkpoint 框架（Exp 2 Phase 2-3）
-- 需求: 派工流程更複雜時
-- Effort: ~100 lines
-- Benefit: +10% (邊際遞減)
+**驗證點**:
+- [ ] Checkpoint 格式定義（JSON / YAML / 自訂）
+- [ ] 中斷檢測機制（進程死亡 / timeout）
+- [ ] Resume 邏輯（skip 已完成 task）
+- [ ] 恢復時間 vs 完全重跑的比較
 
-#### 2. DAG 調度器（Exp 3）
-- 需求: 派工任務 > 10 個時
-- Effort: ~200 lines
-- Benefit: 自動化複雜依賴
-
----
-
-## Decision Tree
-
-**問題**: 派工協作流程有沒有其他瓶頸?
-
-```
-├─ 派工本身太慢? (research/pattern-map/plan 單次 > 60s)
-│  └─ YES → 針對個別派工 mode 優化提示詞/算力
-│  └─ NO  → 派工協作優化完成 ✓
-│
-├─ 並行派工後仍有等待?
-│  └─ YES → 考慮 Exp 2 Phase 2-3 (checkpoint)
-│  └─ NO  → 派工協作優化完成 ✓
-│
-└─ 派工數量 > 10 個/phase?
-   └─ YES → 考慮 Exp 3 (scheduler PoC)
-   └─ NO  → 派工協作優化完成 ✓
-```
+**預期結果**:
+- ✅ Checkpoint 恢復 < 50% 完全重跑時間 → 值得實施
+- ❌ Overhead 太高 → 考慮其他方案
 
 ---
 
-## Spike Deliverables
+### Exp 3: Liveness 檢查 + 強制終止
+**問題**: 派工 hang 時能否自動檢測並終止？
 
-```
-.planning/spikes/
-├── dispatch-collaboration-spike.md  (主文檔)
-├── exp1-findings.md                 (✅ 並行安全結論)
-├── exp2-checkpoint-design.md        (✅ 非同步設計)
-├── SUMMARY.md                       (本文)
-└── MANIFEST.md                      (進度追蹤)
-```
+**驗證點**:
+- [ ] 監測方式（進程存活 / 檔案增長 / 心跳）
+- [ ] 檢測延遲（ideally <5 min vs 3600s hard timeout）
+- [ ] 終止信號有效性（SIGTERM / SIGKILL）
+- [ ] 清理邏輯（子進程 / 臨時檔案）
+
+**預期結果**:
+- ✅ Liveness 檢查有效 → 派工 hang 時自動終止
+- ❌ 檢查不可靠 → 回退到現有 3600s hard timeout
+
+---
+
+## Research Direction
+
+### 核心問題
+1. **opencode 派工模型**: 是否支持即時反饋？
+2. **檔案系統可見性**: 中途檔案何時對本地可見？
+3. **進程監控**: 本地能否可靠監控遠端進程？
+
+### 預期發現
+根據 Exp 1-3 結果，決策派工可靠性解決方案的複雜度：
+
+| 難度 | 方案 | 時間成本 | 效果 |
+|------|------|---------|------|
+| 🟢 低 | 實時 stdout + polling | 50-100 行 | 完全解決 |
+| 🟡 中 | Checkpoint + resume | 150-200 行 | 部分解決（恢復） |
+| 🔴 高 | Distributed coordinator | 500+ 行 | 完整解決 |
 
 ---
 
 ## Next Steps
 
-### 立即行動
-1. **Approve recommendation**: 在 Phase 8-03 實施並行派工 + 預處理
-2. **Create Phase 8-03 plan**: 
-   - Task 1: 並行派工包裝 (10 lines)
-   - Task 2: 本地預處理 (20 lines)
-   - Task 3: 測試 + 性能驗證
+### 立即執行
+1. **Exp 1**: 驗證派工反饋通道（最關鍵）
+2. **Exp 2**: 設計 checkpoint 格式
+3. **Exp 3**: 設計 liveness 檢查
 
-### 後續
-1. 執行 Phase 8-03（2026-08-24）
-2. 測量實際時間節省（預期 50%）
-3. 評估是否啟動 Phase 9（checkpoint 框架）
+### 基於結果決策
+- ✅ Exp 1 通過 → 實施反饋機制
+- ✅ Exp 2 通過 → 實施 checkpoint 恢復
+- ✅ Exp 3 通過 → 實施自動 hang 檢測
+
+### 實施 Phase（待確定）
+- **Phase 9** 或 **Phase 10**: 派工可靠性強化
+- **其他項目**: 享受可靠的派工執行
 
 ---
 
 ## Conclusion
 
-✅ **Spike 成功**
+**Spike 方向已澄清**: 不是性能優化，而是**派工可靠性**
 
-派工協作流程優化**完全可行**：
-- 並行派工在架構上安全
-- 40% 時間節省（並行）+ 10-20% （預處理）= 50%+ 總體提升
-- 實現難度低（Phase 8-03, ~30-40 行程式碼）
-- 後續可選優化（Phase 9+）有清晰的成本-效益分析
+關鍵成果: 
+- 讓其他項目能**可靠地**通過派工執行 GSD
+- 消除 3600s 等待 + 人工干預
+- 為分佈式 GSD 執行奠定基礎
 
-**Recommendation**: 啟動 Phase 8-03（派工協作優化實施），預期在下一個 phase 測試週期前上線。
+**需要你的反饋**: 這個方向是否符合你的需求？還是需要進一步調整？
