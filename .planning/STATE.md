@@ -1,38 +1,52 @@
 ---
-phase: "08"
-plan: "08"
-status: "Complete"
-milestone: "1.2+"
-milestone_status: "Complete + Phase 7-8 Complete"
-last_activity: "2026-08-21"
+phase: "09"
+plan: "09"
+status: "Planning"
+milestone: "2"
+milestone_status: "Dispatch Central Audit Log System — Planning"
+last_activity: "2026-08-24"
 ---
 
 # GSD Addon — State
 
-**Current Milestone**: 1.2 ✅ Complete — Dispatch System Resilience & Retry Mechanism  
-**Current Phase**: 08 — Dispatch Reliability Hardening ✅ **COMPLETE**
-**Current Plan**: 08-01-PLAN.md + 08-02-PLAN.md (both executed, commit e034ccb)
-**Status**: Phase 8 complete — debug-log visibility (8.1) + MODE=pattern-map dispatch (8.2) + soft idle timeout (8.3) all shipped
-**Last Activity**: 2026-08-21
+**Current Milestone**: 2 🔄 Planning — Dispatch Central Audit Log System (Phase 9-11)  
+**Current Phase**: 09 — Dispatch Central Audit Log — Tracer 🔄 **PLANNING**
+**Current Plan**: 09-01-PLAN.md (to be created)
+**Status**: Phase 8 complete (Wave 1-2) → Architecture design complete → Ready for Phase 9 execution
+**Last Activity**: 2026-08-24
 
 ## Current Position
 
-Milestone 1.2 complete + Phase 6-8 (Advanced Dispatch):
+Milestone 1.2 complete + Phase 6-8 complete (Advanced Dispatch) → Milestone 2 Planning (Phase 9-11):
 - Phase 02 ✅: Core Timeout Hardening
 - Phase 03 ✅: Source/Install Drift Fix
 - Phase 04 ✅: Retry Wrapper Implementation
 - Phase 05 ✅: Integration & Testing
 - Phase 06 ✅: Debug Tool (Layer 1-4) + Layer 5 Diagnosis
 - Phase 07 ✅: Cross-Runtime Dispatch Robustness (complete + verified)
-- Phase 08 ✅: Dispatch Reliability Hardening (debug log visibility + pattern-map dispatch mode + soft idle timeout) — commit e034ccb
+- Phase 08 ✅: Dispatch Reliability Hardening (Wave 1-2) — commit e034ccb
+- **Phase 09 🔄**: Dispatch Central Audit Log — Tracer (planning)
 
-Phase 08 deliverables (in progress):
-- Trigger ✅: `/gsd-debug opencode-not-auto-exit` root-cause diagnosis (`.planning/debug/opencode-not-auto-exit.md`) — external opencode CLI bug, non-deterministic, matches upstream issues #17516/#3213/#32335/#8203/#3273/#35207
-- Out-of-band fix ✅: broken `pencil` MCP entry in `~/.config/opencode/opencode.json` disabled directly (2026-08-20, outside any git repo, not a phase task)
-- ROADMAP ✅: Phase 8 inserted (old Phase 8→9 OpenCode/Codex, Phase 9→10 Hermes, renumbered)
-- Scope: (1) `--print-logs --log-level DEBUG` on gsd-dispatch.sh's opencode invocation, (2) new `MODE=pattern-map` dispatch mode (`prompts/pattern-map.md`), (3) soft idle timeout layered under the 3600s hard timeout
-- Workflow (agreed with user): items 1+2 (debug flags + new pattern-map dispatch mode) — plan written directly (no research step), execution dispatched to opencode via `gsd-dispatch`. Item 3 (idle timeout) — research AND pattern-map both dispatched to opencode (using the new `MODE=pattern-map` built in item 2 — sequencing dependency: 8.2 must be executed + reinstalled via `install.sh` before 8.3's own research/pattern-map dispatch can use it), PLAN.md written locally by Claude (`gsd-planner`) from those outputs, plan-check dispatched to opencode via `MODE=check`.
-- Implementation ⏳: not started
+## Phase 08 Complete ✅ VERIFIED
+
+**Deliverables**:
+- 08-01 ✅: Debug log visibility (--print-logs/--log-level + independent debug log) — commit 6adb230
+- 08-02 ✅: Pattern-map dispatch mode (prompts/pattern-map.md + MODE=pattern-map) — commit 6adb230
+- 08-03 ✅: Soft idle timeout (600s default, exit 125) — commit e034ccb
+
+**Verification Documents** (commit 70be533):
+- 08-01-SUMMARY.md ✅: Wave 1 execution summary
+- 08-02-SUMMARY.md ✅: Wave 2 execution summary
+- 08-VERIFICATION.md ✅: Phase 8 comprehensive verification (21/21 success criteria verified)
+- Test coverage: 40/40 unit PASS + 8/8 debug-tool PASS + integration regression PASS
+- Installation sync: ✅ verified (byte-identical source/installed)
+
+**Status**: Wave 1-2 fully verified and complete. Wave 3 (Dispatch Central Audit Log) moved to Phase 9-11.
+
+**Key Decisions**:
+- Session ID already available in opencode debug logs — no new flags needed
+- Concurrent dispatch not safe with shared LOG_TS + .idle-fired marker
+- Dispatch audit logging split into 3 phases (tracer-first approach)
 
 Phase 07 deliverables:
 - Research ✅: GSD Core analysis, soapwavehealing incident analysis + 2026-08-20 addenda (cd-into-TARGET_DIR architecture history, AI-agent-generated command finding)
@@ -75,8 +89,9 @@ Phase 07 deliverables:
 | 05 | ✅ Complete (2026-08-19) | ✅ 8/8 passed | 5 | Integration verified |
 | 06 | ✅ Complete (2026-08-20) | ✅ Layer 1-4 | 4 | Chain + Debug tool |
 | 07 | ✅ Complete (2026-08-20) | ✅ 44/44 + E2E | 11 | Dispatch robustness |
+| 08 | ✅ Complete (2026-08-21) | ✅ Wave 1-2 | 2 | Debug + pattern-map + idle timeout |
 | **Milestone 1.2** | ✅ **Complete** | ✅ **27/27 passed** | **22 commits** | Resilience + Retry |
-| **Cumulative** | ✅ **1.2+Phase 7** | ✅ **71/71 passed** | **33 commits** | Full robustness |
+| **Cumulative** | ✅ **1.2+Phase 7-8** | ✅ **71+/71 passed** | **35 commits** | Dispatch hardening |
 
 ## Session Log
 
@@ -122,3 +137,15 @@ Phase 07 deliverables:
   - **Automated tests**: 21 dispatch + 11 chain + 5 debug + 7 E2E = 44/44 green
   - **Live verification**: soapwavehealing dispatch confirmed auto-detection + correct log routing
 - 2026-08-20 17:00 UTC: **Phase 07 Complete** — marked as COMPLETE in STATE.md, ready for next phase
+- 2026-08-21: **Phase 08 Execution** (Wave 1-2) complete
+  - Wave 1 (08-01): debug-log visibility (--print-logs + independent debug.log)
+  - Wave 2 (08-02): pattern-map dispatch mode + soft idle timeout
+  - Commits: 6adb230, e034ccb
+  - All success criteria PASS ✓
+- 2026-08-24: **Phase 08 Complete** — Wave 1-2 shipped. Wave 3 (Dispatch Central Audit Log) moved to Phase 9-11
+  - Architecture decision: 3-phase tracer-first approach
+  - Phase 09: Tracer (LOG_TS PID + manifest + finalize --dry-run)
+  - Phase 10: Hardening (container + concurrency + testing)
+  - Phase 11: Central Repo (push + aggregation + Playbook verification)
+  - ROADMAP updated: Phase 12-13 reclassified (ScheduleWakeup, Hermes)
+  - Ready for Phase 09 execution
