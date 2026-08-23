@@ -1,128 +1,122 @@
-# Spike Summary: 派工協作可靠性 — 解決 Hang + 反饋問題
+# Spike Summary: GSD Dispatch 派工可靠性 — Open Question 卡頓問題
 
 **Date**: 2026-08-23  
-**Status**: 🔄 IN PROGRESS (Exp 1-3 設計完成，待執行)
+**Status**: 🔄 IN PROGRESS (Problem Root Cause Identified)
 
 ---
 
 ## Executive Summary
 
-**Real Problem**: 其他項目通過派工執行 GSD 指令時，**無法可靠反饋** — 派工執行中本地無進度，完成後進程 hang，被迫等待 3600s 或人工干預。
+**派工卡頓的真實原因**：
+Opencode 派工執行到一半時，遇到 **open question**（需要人工決策的點），就會卡住等待，無法自動完成。
 
-**Root Cause**: opencode 派工執行完後進程不自動退出（已知上游 bug），加上本地無實時反饋機制。
-
-**Solution Path**: 三層機制
-1. **派工反饋通道** — 即時反饋進度 + 完成信號
-2. **狀態 Checkpoint** — 中斷後可恢復執行
-3. **Liveness 檢查** — 自動檢測 hang 並強制終止
-
-**Scope**: 並非優化性能，而是**確保派工可靠性**
+**關鍵發現**：
+- ✅ 派工監測機制已完善（wakeup schedule + 檔案增長監測）
+- ❌ **缺失**：當遇到 open question 時的處理機制
+- 🎯 **解決方向**：優化派工 prompt + 設計回退機制
 
 ---
 
 ## Why This Matters
 
 🔴 **現況**:
-- gsd-addon: 可本地使用 GSD，派工作備選
-- soapwavehealing: 完全依賴派工，目前不可靠 ❌
-- 其他項目: 想用派工執行 GSD 的場景全部受阻 ❌
+- soapwavehealing 無法通過派工執行 GSD 指令
+- 其他項目想用派工執行 GSD 全部受阻
+- Open question 無法自動解決 → 派工必定失敗
 
 🟢 **Spike 目標**:
-- 讓所有項目能**可靠地**通過派工執行 GSD 指令
-- 不再依賴人工監控和強制超時
+- 識別派工中常見的 open question 類型
+- 通過優化 prompt，預決策大部分 open question
+- 設計回退機制處理必須人工決策的點
+- 讓派工能可靠完成（仍用遠端模型，不改用本地 Claude）
 
 ---
 
-## Experiments
+## Three Experiments
 
-### Exp 1: 派工反饋機制
-**問題**: opencode 派工能否提供即時反饋？
+### Exp 1: Open Question 檢測 & 分類
+**目的**：識別派工中出現的 open question，分析根源
 
-**驗證點**:
-- [ ] Stdout/stderr 是否實時流向本地（非 buffer）
-- [ ] Checkpoint 檔案（RESEARCH.md）何時對本地可見
-- [ ] Exit code 何時返回（派工完成時）
-- [ ] 進程何時退出（成功/失敗/hang）
+**驗證內容**：
+- 常見的 open question 類型（≥3 種）
+- 是 prompt 歧義還是任務結構問題
+- 能否從日誌自動檢測到
 
-**預期結果**: 
-- ✅ 反饋通道可用 → 本地能檢測派工進度 + 完成
-- ❌ 反饋不可用 → 需要設計替代方案（共享存儲 polling）
-
----
-
-### Exp 2: Checkpoint 恢復設計
-**問題**: 派工中斷後能否恢復而非重新開始？
-
-**驗證點**:
-- [ ] Checkpoint 格式定義（JSON / YAML / 自訂）
-- [ ] 中斷檢測機制（進程死亡 / timeout）
-- [ ] Resume 邏輯（skip 已完成 task）
-- [ ] 恢復時間 vs 完全重跑的比較
-
-**預期結果**:
-- ✅ Checkpoint 恢復 < 50% 完全重跑時間 → 值得實施
-- ❌ Overhead 太高 → 考慮其他方案
+**預期產出**：
+- Open question 分類清單
+- 引發各類 open question 的 prompt 特徵
 
 ---
 
-### Exp 3: Liveness 檢查 + 強制終止
-**問題**: 派工 hang 時能否自動檢測並終止？
+### Exp 2: Prompt 優化 — 預先決策
+**目的**：通過改寫派工 prompt，預先決策大部分可能的 open question
 
-**驗證點**:
-- [ ] 監測方式（進程存活 / 檔案增長 / 心跳）
-- [ ] 檢測延遲（ideally <5 min vs 3600s hard timeout）
-- [ ] 終止信號有效性（SIGTERM / SIGKILL）
-- [ ] 清理邏輯（子進程 / 臨時檔案）
+**改寫策略**：
+- 明確決策規則（如「優先垂直切片」）
+- 預設約束條件（如「task 預期時間 < 2 小時」）
+- 列舉常見選擇的優先順序
 
-**預期結果**:
-- ✅ Liveness 檢查有效 → 派工 hang 時自動終止
-- ❌ 檢查不可靠 → 回退到現有 3600s hard timeout
-
----
-
-## Research Direction
-
-### 核心問題
-1. **opencode 派工模型**: 是否支持即時反饋？
-2. **檔案系統可見性**: 中途檔案何時對本地可見？
-3. **進程監控**: 本地能否可靠監控遠端進程？
-
-### 預期發現
-根據 Exp 1-3 結果，決策派工可靠性解決方案的複雜度：
-
-| 難度 | 方案 | 時間成本 | 效果 |
-|------|------|---------|------|
-| 🟢 低 | 實時 stdout + polling | 50-100 行 | 完全解決 |
-| 🟡 中 | Checkpoint + resume | 150-200 行 | 部分解決（恢復） |
-| 🔴 高 | Distributed coordinator | 500+ 行 | 完整解決 |
+**預期產出**：
+- 優化後的 3+ 個派工 prompt（research/plan/execute）
+- 「可預決策 vs 必須人工」的決策映射
+- 測試結果：改寫後派工無新 open question
 
 ---
 
-## Next Steps
+### Exp 3: Checkpoint + 回退機制
+**目的**：對於無法預決策的 open question，設計自動回退策略
 
-### 立即執行
-1. **Exp 1**: 驗證派工反饋通道（最關鍵）
-2. **Exp 2**: 設計 checkpoint 格式
-3. **Exp 3**: 設計 liveness 檢查
+**設計內容**：
+- Checkpoint 格式（保存什麼資訊）
+- Open question 出現時的暫停 + 通知
+- 人工確認後的派工恢復（無須重做已完成工作）
 
-### 基於結果決策
-- ✅ Exp 1 通過 → 實施反饋機制
-- ✅ Exp 2 通過 → 實施 checkpoint 恢復
-- ✅ Exp 3 通過 → 實施自動 hang 檢測
+**預期產出**：
+- Checkpoint 機制的設計文檔或原型
+- 回退流程的驗證測試
 
-### 實施 Phase（待確定）
-- **Phase 9** 或 **Phase 10**: 派工可靠性強化
-- **其他項目**: 享受可靠的派工執行
+---
+
+## Key Insight
+
+派工不是 **「反饋協議不足」** 或 **「監測機制缺失」**，而是：
+
+**「派工流程中的決策點未被充分預決策，導致 opencode 遇到 open question 時卡頓」**
+
+解決之道三層：
+1. **優化派工 prompt** — 預決策 80-90% 的決策點
+2. **設計回退機制** — 處理必須人工決策的 10-20%
+3. **避免派工卡頓** — 讓派工在遠端可靠完成
+
+---
+
+## Next Action
+
+根據 Exp 1-3 的結果：
+
+| 如果 | 則 |
+|-----|-----|
+| 可預決策比例 > 80% | 進入 Phase 9：實施 prompt 優化 + 簡單回退 |
+| 可預決策比例 60-80% | 進入 Phase 9：實施 checkpoint + 通知機制 |
+| 可預決策比例 < 60% | 重新評估派工架構（可能需要大改） |
+
+---
+
+## Handoff Ready
+
+Spike 完成後，應產出為 Phase 9 提供：
+1. **開題清單** — 派工中常見的 open question 分類
+2. **Prompt 優化版本** — research/plan/execute 等派工 prompt
+3. **回退機制設計** — checkpoint 格式 + 恢復流程
+4. **實施優先級** — 哪些改進最快見效
 
 ---
 
 ## Conclusion
 
-**Spike 方向已澄清**: 不是性能優化，而是**派工可靠性**
+派工卡頓問題可解決，關鍵是：
+- 不改用本地 Claude（保持成本優勢）
+- 通過優化派工 prompt 和設計回退機制
+- 讓派工在遠端自動完成（或有清晰的決策點提示）
 
-關鍵成果: 
-- 讓其他項目能**可靠地**通過派工執行 GSD
-- 消除 3600s 等待 + 人工干預
-- 為分佈式 GSD 執行奠定基礎
-
-**需要你的反饋**: 這個方向是否符合你的需求？還是需要進一步調整？
+**目標**：soapwavehealing 和其他項目都能可靠地通過派工執行 GSD 指令。
