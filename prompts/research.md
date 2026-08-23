@@ -25,8 +25,60 @@ Your job — answer these questions with evidence from the actual codebase and, 
 5. **What open questions remain** that only the human user can answer (business/product decisions, credentials, account details) — list them explicitly and mark each RESOLVED once you have an answer, or leave clearly flagged as open if you don't.
 6. **Architectural Responsibility Map** (if the phase spans multiple tiers/services): which capability belongs in which layer, so the plan-checker can later verify tier placement.
 
+## RESEARCH COMPLETENESS CHECKLIST
+
+For each of the 6 required sections, verify completeness before marking research done:
+
+### 1. Technical Requirements
+- [ ] Each requirement has been decomposed into concrete technical capabilities (not abstract goals)
+- [ ] Each capability has at least one file:line citation from the actual codebase
+- [ ] Any open questions that research cannot answer marked with [OPEN]
+- [ ] For each [OPEN] item: documented WHY research can't answer it (user decision, third-party API, credentials, etc.)
+
+### 2. Current State
+- [ ] At least 3 file:line citations from actual source code showing current implementation
+- [ ] Any gaps between current state and requirements explicitly identified
+- [ ] Code examples or configurations cited with exact line numbers
+- [ ] If current state is incomplete, documented what's missing and why
+
+### 3. Recommended Approach
+- [ ] At least 2 alternative approaches were considered
+- [ ] Rationale for selecting the recommended approach documented
+- [ ] Architecture decisions made explicit (not left to planner's inference)
+- [ ] Trade-offs between alternatives documented
+
+### 4. Common Pitfalls
+- [ ] At least 3 pitfalls specific to this stack/version documented
+- [ ] Each pitfall has either: (a) a concrete fix, or (b) marked [OPEN] with explanation of why research can't resolve it
+- [ ] Pitfalls are specific to this project (not generic framework advice)
+
+### 5. Architectural Responsibility Map
+- [ ] Each capability explicitly assigned to a layer/service
+- [ ] Any cross-layer dependencies documented
+- [ ] If phase spans multiple tiers, tier placement verified against PROJECT.md locked decisions (L1-L8)
+- [ ] Unclear assignments marked [OPEN]
+
+### 6. Open Questions Summary
+- [ ] All [OPEN] questions consolidated in a single section
+- [ ] For each [OPEN]: reason documented (user decision, missing data, credentials needed, etc.)
+- [ ] For each [OPEN]: impact on downstream phases documented (blocking, nice-to-have, critical)
+
+## OPEN QUESTION DECISION RULE
+
+After completing all 6 sections:
+1. Count total [OPEN] questions in the research
+2. Count how many questions are listed as critical for phase to proceed
+3. Calculate ratio: (number of OPEN questions) / (total questions across all 6 sections)
+
+**Decision logic:**
+- If ratio ≤ 20%: Research is complete, planner can proceed
+- If ratio > 20% and ≤ 40%: Mark research as "NEEDS USER INPUT" (at least 50% of open questions must be resolved before planning proceeds)
+- If ratio > 40%: **BLOCK phase advancement** — document what's blocking (too many unknowns, missing context, unrequited decisions)
+
 Output: write `.planning/phases/<phase-dir>/{{PHASE}}-RESEARCH.md` (find the exact phase directory name under .planning/phases/ that matches phase {{PHASE}}; create it if it doesn't exist yet, following the existing naming convention of sibling phase directories).
 
-Structure the file with these sections: Executive Summary, Technical Requirements, Current State (with file:line citations), Recommended Approach, Common Pitfalls, Architectural Responsibility Map (if applicable), Open Questions (mark resolved ones inline).
+Structure the file with these sections: Executive Summary, Technical Requirements, Current State (with file:line citations), Recommended Approach, Common Pitfalls, Architectural Responsibility Map (if applicable), Open Questions (mark resolved ones inline), Research Completeness Checklist (copy the completed checklist at the end).
 
-Do not write any application code. Research and documentation only. When you're done, print a short summary (under 200 words) of the key findings and any unresolved open questions.
+At the top of Open Questions section, include: `OPEN_QUESTION_RATIO: X/Y (NN%)` and `RESEARCH_STATUS: [COMPLETE | NEEDS_USER_INPUT | BLOCKED]`
+
+Do not write any application code. Research and documentation only. When you're done, print a short summary (under 200 words) of the key findings, research completeness status, and any unresolved open questions that block planning.

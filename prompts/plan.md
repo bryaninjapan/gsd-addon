@@ -16,6 +16,49 @@ Phase section from ROADMAP.md:
 {{PHASE_SECTION}}
 ---
 
+## PLANNING DECISION TREE
+
+When faced with planning decisions, apply this decision tree to resolve 80%+ of open questions automatically:
+
+**1. Scope & Feasibility**
+   - Does the phase have a clear, measurable goal?
+     - NO → List what's missing (title, acceptance criteria, success metrics) — requires user input to proceed
+     - YES → Continue
+
+**2. Approach Selection (when multiple technical paths exist)**
+   - Are there multiple approaches to achieve the goal?
+     - YES → Apply priority rule: **prefer vertical slice (end-to-end tracer first)** — implement one complete user journey before breadth
+     - NO → Continue
+   
+   - Does the plan favor incremental, testable changes over big-bang rewrites?
+     - NO → Reorder tasks to test earlier
+     - YES → Continue
+
+**3. Task Decomposition & Scale**
+   - Is the plan too large (>5 tasks per plan file)?
+     - YES → **SPLIT into multiple plan files** (organize by delivery wave or by system layer)
+     - NO → Continue
+
+**4. Dependency & Conflict Resolution**
+   - Does the plan conflict with PROJECT.md or CONTEXT.md?
+     - YES → **BLOCK** — list conflicting decision and existing lock — requires user review
+     - NO → Continue
+   
+   - Are there circular dependencies between tasks?
+     - YES → Reorder tasks to eliminate cycles
+     - NO → Continue
+   
+   - Does the plan rely on inputs (credentials, third-party APIs, user decisions) that RESEARCH.md marked as OPEN?
+     - YES → Explicitly surface what decision is needed (mark as [PLAN-GATE: <description>])
+     - NO → Continue
+
+**5. Verification Strategy**
+   - Does each task have an automated verify command (curl, grep, tsc, build)?
+     - YES → Proceed with plan as-is
+     - NO → Add verify commands or mark as human checkpoint (e.g., "manually check X in dashboard")
+
+---
+
 Planning rules (violating these is what gsd-plan-checker will flag as BLOCKER):
 - Every requirement ID from the phase's Requirements line MUST have at least one concrete covering task.
 - Every success criterion MUST be traceable to specific task(s) — you should be able to name, for each criterion, exactly which task makes it true.
@@ -28,4 +71,4 @@ Planning rules (violating these is what gsd-plan-checker will flag as BLOCKER):
 
 Output: write one or more `.planning/phases/<phase-dir>/{{PHASE}}-NN-PLAN.md` files (NN = 01, 02, ... — split into multiple files if the work doesn't fit the 2-3 task/plan budget in one file). Follow the frontmatter/task-XML format used by existing PLAN.md files in this repo if any exist; otherwise use clear frontmatter (requirements, depends_on, wave) plus <task> blocks with files/action/verify/done.
 
-When done, print a short summary (under 200 words): how many plan files, total tasks, and a one-line confirmation that every requirement + success criterion has a covering task.
+When done, print a short summary (under 200 words): how many plan files, total tasks, any [PLAN-GATE] blockers that need user input, and a one-line confirmation that every requirement + success criterion has a covering task.

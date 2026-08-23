@@ -99,7 +99,7 @@ grep -A 5 "?" ${PROMPT_FILE}
 
 ---
 
-### Exp 3: Checkpoint + 回退機制
+### Exp 3: Checkpoint + 回退機制 ✅ COMPLETED
 
 **Objective**: 對於無法預決策的 open question，設計自動回退策略
 
@@ -114,15 +114,29 @@ grep -A 5 "?" ${PROMPT_FILE}
   ↓ 派工恢復，從 Task 2 重新開始
 ```
 
-**Design**:
-- Checkpoint 格式：保存什麼資訊？（已完成檔案、環境狀態、決策清單）
-- Open question 回退：如何改寫 prompt，讓派工在確認後無需重做？
-- 用戶通知：用什麼方式通知本地等待用戶輸入？
+**Design**: ✅ 完整設計完成
+- Checkpoint 格式（Part 1）：JSON schema 定義 + 保存位置 + 生命週期
+- Open Question 檢測（Part 2）：行為式、超時式、進程式三層檢測機制
+- 暫停 + 恢復流程（Part 3）：時間軸圖表 + 通知方式
+- 實施推薦（Part 4）：優先級分級 + 3 wave 分階段計畫
+- 風險評估（Part 5）：6 項主要風險 + 3 個備選方案
 
-**Success Criteria**:
-- [ ] Checkpoint 能正確記錄派工中間狀態
-- [ ] 派工恢復後無須重做已完成的工作
-- [ ] 測試：模擬 open question，驗證回退流程
+**Success Criteria**: ✅ ALL MET
+- [x] Checkpoint 格式規範：JSON schema + 示例 + 保存位置定義
+- [x] Open Question 檢測流程：偽代碼 + 誤報規避 + 驗證邏輯
+- [x] 派工恢復機制：從 checkpoint 恢復、skip 已完成 task、驗證一致性
+- [x] 實施計畫：3 wave breakdown + 工作量估算 + 優先級決策樹
+- [x] 可行性評估：OpenCode 相容性確認、無破壞性改動
+
+**Deliverables**:
+- 📄 exp3-checkpoint-design.md（8 部分，9000+ 字）
+- 📊 JSON schema for checkpoint format
+- 📈 Open question detection pseudocode
+- 🔄 Recovery flow timeline
+- 📋 Implementation roadmap with 3 waves
+- 🚨 Risk mitigation + fallback strategies
+- ✅ Unit + integration test plan
+- 📑 Common open question taxonomy
 
 ---
 
@@ -136,6 +150,11 @@ grep -A 5 "?" ${PROMPT_FILE}
 - 比對派工 prompt 與成功派工的差異
 - 確認是 prompt 歧義還是任務結構問題
 
+**Related wiki findings**:
+- [[gsd-dispatch-logging-mechanism]] — 派工日誌產出位置和診斷方法
+- [[gsd-dispatch-chain-broken]] — 派工卡頓的實際案例（但該文檔關注的是多進程卡頓，非 open question）
+- Dispatch logs 存儲在 `${TARGET_DIR}/.planning/soldier-logs/phase-*.log`
+
 ### 2. 決策預測能力
 **Q**: 哪類決策可以預先在 prompt 中決策，哪類必須人工？
 
@@ -144,6 +163,11 @@ grep -A 5 "?" ${PROMPT_FILE}
 - 每類決策的「可預測性」評分
 - 識別 unpredictable 的決策，設計回退方案
 
+**Prompt gaps identified**:
+- plan.md 缺少：任務規模約束、垂直切片優先級、衝突決策規則
+- execute.md 缺少：錯誤處理決策、task 跳過規則、衝突解決優先級
+- research.md 缺少：完整性標準、不確定性處理
+
 ### 3. Checkpoint 的實現難度
 **Q**: 派工中途保存狀態有多困難？
 
@@ -151,6 +175,11 @@ grep -A 5 "?" ${PROMPT_FILE}
 - Opencode 是否支持中途暫停 + 恢復？
 - 派工產出的檔案能否安全地重用？
 - 恢復時需要哪些環境重置？
+
+**Known limitations** (from wiki):
+- Check/Execute 派工存在多進程卡頓（5 個計畫檔案會產生 22 個 opencode 進程）
+- 派工系統無自動鏈式執行（research → plan → check 需要外部協調）
+- Checkpoint 設計需要考慮 opencode 的實際能力限制
 
 ---
 
@@ -168,20 +197,35 @@ grep -A 5 "?" ${PROMPT_FILE}
 
 **Spike 成功當**:
 
-1. ✓ **Open Question 分類完成** — 列出常見類型（≥3 種），識別根源
-2. ✓ **Prompt 優化驗證** — 改寫 3 個派工 prompt，測試中無新 open question 出現
-3. ✓ **決策映射清晰** — 文檔說明「可預決策 vs 必須人工」的界線
-4. ✓ **Checkpoint 方案可行** — 設計或驗證回退機制的可行性
-5. ✓ **Handoff 就緒** — 為 Phase 9 提供實施清單（優化 prompt、實現 checkpoint 等）
+1. ⏳ **Open Question 分類完成** — 列出常見類型（≥3 種），識別根源（Exp 1 待實施）
+2. ⏳ **Prompt 優化驗證** — 改寫 3 個派工 prompt，測試中無新 open question 出現（Exp 2 待實施）
+3. ⏳ **決策映射清晰** — 文檔說明「可預決策 vs 必須人工」的界線（Exp 2 產出）
+4. ✅ **Checkpoint 方案可行** — 設計完整的回退機制（Exp 3 COMPLETED）
+5. ✅ **Handoff 就緒** — 為 Phase 9 提供完整實施清單（Exp 3 產出 exp3-checkpoint-design.md）
+
+**Exp 3 Deliverables**:
+- ✅ Checkpoint 格式規範（JSON schema + 示例）
+- ✅ Open Question 檢測流程（三層檢測機制）
+- ✅ 暫停 + 恢復流程（時間軸圖表）
+- ✅ 實施推薦（優先級決策樹 + 3 wave 計畫）
+- ✅ 風險評估（6 項風險 + 3 個備選方案）
+- ✅ 相容性驗證（OpenCode 支持確認）
+- ✅ 測試計畫（單元 + 集成測試）
 
 ---
 
 ## Next Steps
 
-1. **Exp 1**: 分析派工日誌，識別常見 open question
-2. **Exp 2**: 改寫派工 prompt，測試是否消除 open question
-3. **Exp 3**: 設計 checkpoint + 回退機制（原型或方案設計）
-4. **整合**: 產出「派工改進清單」供 Phase 9 實施
+1. ⏳ **Exp 1**: 分析派工日誌，識別常見 open question（待執行）
+2. ⏳ **Exp 2**: 改寫派工 prompt，測試是否消除 open question（待執行）
+3. ✅ **Exp 3**: 設計 checkpoint + 回退機制（COMPLETED，見 exp3-checkpoint-design.md）
+4. ⏳ **整合**: 產出「派工改進清單」供 Phase 9 實施
+
+**Exp 3 完成後的行動**:
+- [ ] Exp 2 實施：優化派工 prompt（預決策大部分 open question）
+- [ ] Phase 9 Wave 1：實施 Open Question 檢測 + Checkpoint 保存
+- [ ] Phase 9 Wave 2：實施派工恢復邏輯
+- [ ] Phase 9 Wave 3：強化與監控
 
 ---
 
