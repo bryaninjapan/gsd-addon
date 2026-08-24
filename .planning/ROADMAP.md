@@ -1,9 +1,9 @@
 # GSD Addon — 路線圖
 
-**Roadmap Version**: 1.3  
-**Total Phases**: 8  
-**Total Milestones**: 3  
-**Status**: ✅ Milestone 1.1 Complete | ✅ **Milestone 1.2 Complete & Verified** | Milestone 2 Planned
+**Roadmap Version**: 1.4  
+**Total Phases**: 13  
+**Total Milestones**: 4  
+**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9-11: Dispatch Audit Log — Wave 1 tracer)
 
 ---
 
@@ -134,11 +134,25 @@
 
 ---
 
-## 里程碑 3：社區反饋與迭代
+## 里程碑 2：派工審計日誌系統 (v1.4)
 
-**交付物**: v1.1 Bug Fix 版  
-**時間估算**: Phase 6 (2 週後)  
-**成功標準**: 社區反饋 → 修復 → 新版本發佈
+**交付物**: 派工中央審計日誌、Playbook 有效性追蹤、多項目聚合  
+**完成時間**: 2026-09-05 預期  
+**成功標準**: 中央 repo 運作 + 多項目日誌聚合 + Playbook 初步驗證
+
+**Milestone 2 包含**:
+
+- Phase 9: Dispatch Central Audit Log — Tracer（完整流程端到端）
+- Phase 10: Dispatch Central Audit Log — Hardening（容錯 + 測試）
+- Phase 11: Dispatch Central Audit Log — Central Repo（中央 repo + 多項目聚合）
+
+---
+
+## 里程碑 3：社區反饋與迭代 (v1.5)
+
+**交付物**: v1.4 社區驗證 + 迭代  
+**時間估算**: Phase 12 前 / Phase 6 並行  
+**成功標準**: 社區反饋 → 修復 → v1.5 發佈
 
 ---
 
@@ -242,15 +256,11 @@
 
 ## Phase 8: Dispatch Reliability Hardening
 
-**目標**: 修補 Phase 7 驗證期間發現的兩個派工可靠性缺口——派工失敗時缺乏內部診斷證據、派工卡住時唯一防線是 3600 秒硬性 timeout；同時補上 `gsd-dispatch.sh` 目前唯一沒有的派工模式（pattern-map），讓後續 phase 的規劃流程能視需要把 pattern-map 這一步也派給士兵而非只能本地跑。
+**目標**: 修補 Phase 7 驗證期間發現的兩個派工可靠性缺口——派工失敗時缺乏內部診斷證據、派工卡住時唯一防線是 3600 秒硬性 timeout；同時補上 `gsd-dispatch.sh` 目前唯一沒有的派工模式（pattern-map）。
 
-**觸發**: 2026-08-20 `/gsd-debug` 診斷（`opencode-not-auto-exit` debug session）確認 opencode CLI 存在已知、非決定性的「任務完成後進程不自動退出」上游 bug（對應上游 issue #17516、#3213、#32335、#8203、#3273、#35207），`gsd-dispatch.sh` 本身的呼叫方式已排除嫌疑。診斷詳見 `.planning/debug/opencode-not-auto-exit.md`。
+**觸發**: 2026-08-20 `/gsd-debug` 診斷（`opencode-not-auto-exit` debug session）確認 opencode CLI 存在已知、非決定性的「任務完成後進程不自動退出」上游 bug。
 
-**不在本 phase 範圍**（已在診斷當下處理完，不走 phase 機制）：
-- 修復使用者全域 `~/.config/opencode/opencode.json` 裡失效的 `pencil` MCP 設定——該檔案不在任何 git repo 內，2026-08-20 已直接手動修復（`enabled: false`）。
-- 追蹤上游 opencode issue／視復發頻率評估釘住版本——非規劃工作，記錄於 TODO 與 wiki，不排入 phase。
-
-**狀態**: ✅ COMPLETE (commit e034ccb)
+**狀態**: ✅ 完成（Wave 1-2）
 
 **時間**: 2026-08-20 ~ 2026-08-21
 
@@ -258,26 +268,26 @@
 
 Plans:
 - [x] 08-01-PLAN.md ✅ — debug log 可視性（--print-logs/--log-level + 獨立 debug log）+ 新增 MODE=pattern-map 派工模式（prompts/pattern-map.md + 四處 MODE 接點 + debug 工具/測試同步）[Wave 1, tracer] — commit 6adb230
-- [x] 08-02-PLAN.md ✅ — 軟性 idle timeout（8.3）：research + pattern-map 派工完成，08-02-PLAN.md 寫成，執行完成 — commit e034ccb
+- [x] 08-02-PLAN.md ✅ — 軟性 idle timeout：research + pattern-map 派工完成，08-02-PLAN.md 寫成，執行完成 — commit e034ccb
 
 ### 任務清單
 
 #### 8.1 派工 Debug 可視性
 
-- [x] `gsd-dispatch.sh` 呼叫 opencode 時加上 `--print-logs --log-level DEBUG`（或等效旗標），輸出導向獨立的 debug log，與現有的士兵 log 分開 ✅
+- [x] `gsd-dispatch.sh` 呼叫 opencode 時加上 `--print-logs --log-level DEBUG`，輸出導向獨立的 debug log ✅
 - [x] 確認新增旗標不影響現有的 liveness 檢查／越界檢查／log 路徑邏輯 ✅
 
 #### 8.2 Pattern-map 派工模式
 
-- [x] 新增 `prompts/pattern-map.md`（比照 `prompts/research.md`／`prompts/check.md` 的格式，內容比照本地 `gsd-pattern-mapper` subagent 的職責：分析現有程式碼、產出 PATTERNS.md） ✅
-- [x] `gsd-dispatch.sh` 新增 `MODE=pattern-map` 分支，串進既有的 MODE 驗證／usage／log 路徑機制 ✅ (4 touch points)
-- [x] `gsd-dispatch-debug.sh` 與相關測試同步更新，涵蓋新 MODE ✅ (by-name prompt check)
+- [x] 新增 `prompts/pattern-map.md`，比照現有 MODE 格式 ✅
+- [x] `gsd-dispatch.sh` 新增 `MODE=pattern-map` 分支 ✅
+- [x] 測試同步更新涵蓋新 MODE ✅
 
 #### 8.3 軟性 Idle Timeout
 
-- [x] 研究：在現有 3600 秒硬性 `run_with_timeout` 之下，設計「log 檔案 N 分鐘沒有新內容即判定卡住並主動終止」的偵測機制——決定 N=600s（預設），uniform across MODEs，exit 125 ✅
-- [x] 依研究結果實作軟性 idle timeout，疊加在現有硬性 timeout 之下（不取代）✅ `_idle_watch()` + `DISPATCH_IDLE_TIMEOUT`
-- [x] 測試覆蓋：模擬「log 停止增長超過閾值」與「log 持續增長」兩種情境 ✅ (40 PASS/0 FAIL)
+- [x] 設計 log 檔案監控機制（N=600s），偵測卡住並主動終止 ✅
+- [x] 實作軟性 idle timeout，疊加硬性 timeout ✅
+- [x] 測試覆蓋（40 PASS/0 FAIL）✅
 
 ### Phase 8 成功標準
 
@@ -289,27 +299,168 @@ Plans:
 
 ---
 
-## Phase 9: OpenCode/Codex Runtime Expansion
+## Phase 9: Dispatch Central Audit Log — Tracer
 
-**目標**: 為 OpenCode 和 Codex 添加 ScheduleWakeup 支持（原 Phase 7 規劃）
+**目標**: 完整派工 → finalize → 本地 event YAML 流程能跑通
+
+**背景**: Phase 8.1-8.2 完成派工可靠性強化；現需建立派工日誌的中央審計系統，實現派工日誌集中管理、自動聚合、Playbook 有效性追蹤。
+
+**觸發**: 2026-08-24 派工協作可靠性 spike 發現，派工日誌分散且無法交叉分析。
+
+**狀態**: 🔄 執行中（研究 + 規劃階段）
+
+**時間**: 2026-08-25 ~ 2026-08-28（3-4 天）
+
+**Plans:** 1 plan（09-01-PLAN.md — Wave 1, tracer）
+
+### 9. 範圍
+
+#### 核心（所有項目通用）
+- [ ] gsd-dispatch.sh 改 LOG_TS（加 PID）
+- [ ] manifest 寫入邏輯（start + end）
+- [ ] gsd-dispatch-finalize 命令（--dry-run）
+- [ ] event YAML schema 定確
+- [ ] 單元測試覆蓋
+
+#### gsd-addon 專項
+- [ ] 修改 scripts/gsd-dispatch.sh（主要改動）
+- [ ] 新增 scripts/gsd-dispatch-finalize.sh
+- [ ] tests/test-gsd-dispatch-finalize.sh（新）
+- [ ] tests/test-gsd-dispatch.sh（擴充）
+
+#### 其他項目（如 soapwavehealing）
+- [ ] 驗證派工產生 manifest
+- [ ] 驗證 finalize 產出 YAML
+- [ ] 檢查本地是否有衝突
+
+### 9. 邊界（不做）
+
+- ❌ 不改 marker namespace
+- ❌ 不做中央 repo 推送（Phase 10）
+- ❌ 不做容錯處理（Phase 10）
+
+### 9. 成功標準
+
+- [ ] gsd-addon 派工 → finalize → 本地 YAML ✓
+- [ ] 所有單元測試 PASS ✓
+- [ ] soapwavehealing 驗證無衝突 ✓
+- [ ] install.sh 零 drift ✓
+
+---
+
+## Phase 10: Dispatch Audit System — Hardening
+
+**目標**: 容錯、測試完善、debug 工具集成
+
+**背景**: Phase 9 tracer 完成後，強化容錯能力與測試覆蓋。
+
+**狀態**: ⏳ 待 Phase 9 完成
+
+**時間**: 2026-08-28 ~ 2026-08-31（3-4 天）
+
+**Plans:** 1 plan（10-01-PLAN.md — Wave 2-4）
+
+### 10. 範圍
+
+#### 核心（所有項目通用）
+- [ ] manifest 缺失處理
+- [ ] session.id 解析容錯
+- [ ] git_before/after 記錄
+- [ ] --list-pending 實現
+- [ ] 完整測試套件
+
+#### gsd-addon 專項
+- [ ] gsd-dispatch-debug.sh 新 mode_pending
+- [ ] install.sh 安裝 finalize 命令
+- [ ] DEVELOPMENT-WORKFLOW.md 新章
+- [ ] E2E 測試（多派工場景）
+
+#### 其他項目
+- [ ] 驗證 manifest 容錯機制
+- [ ] 驗證 --list-pending 可用
+- [ ] 並發派工測試
+
+### 10. 邊界（不做）
+
+- ❌ 不做中央 repo 推送
+- ❌ 不修改 marker namespace
+
+### 10. 成功標準
+
+- [ ] manifest 缺失時 finalize 仍可用 ✓
+- [ ] --list-pending 列正確 ✓
+- [ ] 完整測試覆蓋 ✓
+- [ ] 多項目並發驗證通過 ✓
+
+---
+
+## Phase 11: Dispatch Audit System — Central Repo
+
+**目標**: 中央 repo 運作、多項目聚合、實戰驗證
+
+**背景**: Phase 9-10 完成本地流程強化後，建立中央 repo 進行派工日誌集中管理。
+
+**狀態**: ⏳ 待 Phase 10 完成
+
+**時間**: 2026-08-31 ~ 2026-09-05（4-5 天）
+
+**Plans:** 1 plan（11-01-PLAN.md — Wave 5-6）
+
+### 11. 範圍
+
+#### 核心（所有項目通用）
+- [ ] 中央 repo 創建 + 配置
+- [ ] finalize push 實現
+- [ ] INDEX.md 生成（月度）
+- [ ] 多項目聚合驗證
+
+#### gsd-addon 專項
+- [ ] 中央 repo 地址配置
+- [ ] install.sh 設置認證
+- [ ] README 文檔中央 repo 設置
+
+#### 使用項目（soapwavehealing 等）
+- [ ] 配置中央 repo URL
+- [ ] 實戰派工 → finalize → push
+- [ ] 驗證中央 repo 日誌正確
+- [ ] Playbook 有效性驗證
+
+### 11. 邊界（不做）
+
+- ❌ 不做 Playbook 改進
+- ❌ 不做自動化 finalize（V2 特性）
+
+### 11. 成功標準
+
+- [ ] 中央 repo 存在並可訪問 ✓
+- [ ] finalize 能 push ✓
+- [ ] 多項目日誌正確聚合 ✓
+- [ ] INDEX.md 生成正確 ✓
+- [ ] 實戰驗證 Playbook 有效性初步確認 ✓
+
+---
+
+## Phase 12: OpenCode/Codex Runtime Expansion
+
+**目標**: 為 OpenCode 和 Codex 添加 ScheduleWakeup 支持
 
 **時間**: 2026-09-30 ~ 2026-10-31（1 個月）
 
 ### 任務清單
 
-#### 9.1 OpenCode ScheduleWakeup 實現
+#### 12.1 OpenCode ScheduleWakeup 實現
 
 - [ ] 研究 OpenCode 的排程 API
 - [ ] 實現 `scripts/schedule-wakeup/opencode.sh`
 - [ ] 編寫文檔與範例
 
-#### 9.2 Codex 派工支持
+#### 12.2 Codex 派工支持
 
 - [ ] 設計 Codex 派工 API
 - [ ] 實現 `scripts/dispatch/codex.sh`
 - [ ] 集成測試
 
-### Phase 9 成功標準
+### Phase 12 成功標準
 
 - [ ] OpenCode ScheduleWakeup 工作
 - [ ] Codex 派工完整支持
@@ -317,7 +468,7 @@ Plans:
 
 ---
 
-## Phase 10: Hermes 工作流集成
+## Phase 13: Hermes 工作流集成
 
 **目標**: 集成 Hermes 分佈式工作流引擎
 
@@ -325,25 +476,25 @@ Plans:
 
 ### 任務清單
 
-#### 10.1 Hermes 集成
+#### 13.1 Hermes 集成
 
 - [ ] 研究 Hermes 工作流語言
 - [ ] 實現 `scripts/dispatch/hermes.cjs`
 - [ ] 支持複雜工作流（條件、平行、重試）
 
-#### 10.2 工作流範本庫
+#### 13.2 工作流範本庫
 
 - [ ] 建立 phase 工作流範本（phase 1→2→3 自動化）
 - [ ] 建立失敗恢復工作流
 - [ ] 建立成本優化工作流（凌晨派工等）
 
-#### 10.3 集群支持
+#### 13.3 集群支持
 
 - [ ] 支持多機器派工協調
 - [ ] 實現工作流進度追蹤
 - [ ] 集成監控與告警
 
-### Phase 10 成功標準
+### Phase 13 成功標準
 
 - [ ] Hermes 完整集成
 - [ ] 工作流範本庫完成（≥5 個範本）
@@ -360,9 +511,12 @@ Plans:
 | Milestone 1.2 | 2, 3, 4, 5 | 2026-08-21 | 2026-08-19 | ✅ 完成 |
 | Debug Tool + L5 Diagnosis | 6 | 2026-08-20 | 2026-08-20 | ✅ 完成 |
 | Cross-Runtime Dispatch Robustness | 7 | 2026-08-20 | 2026-08-20 | ✅ 完成 |
-| Dispatch Reliability Hardening | 8 | — | — | 🔄 進行中 |
-| OpenCode/Codex ScheduleWakeup | 9 | 2026-10-31 | — | ⏳ 待執行 |
-| Hermes 工作流集成 | 10 | 2026-11-30 | — | ⏳ 待執行 |
+| Dispatch Reliability Hardening | 8 | — | 2026-08-21 | ✅ 完成並驗證 (Wave 1-2) |
+| Dispatch Central Audit Log — Tracer | 9 | 2026-08-28 | — | 🔄 執行中 (研究+規劃) |
+| Dispatch Central Audit Log — Hardening | 10 | 2026-08-31 | — | ⏳ 待執行 |
+| Dispatch Central Audit Log — Central Repo | 11 | 2026-09-05 | — | ⏳ 待執行 |
+| OpenCode/Codex ScheduleWakeup | 12 | 2026-10-31 | — | ⏳ 待執行 |
+| Hermes 工作流集成 | 13 | 2026-11-30 | — | ⏳ 待執行 |
 
 ---
 
@@ -380,16 +534,23 @@ Phase 6 (Debug Tool + L5 Diagnosis) ✅ (2026-08-20)
     ↓
 Phase 7 (跨運行時派工容錯) ✅ (2026-08-20)
     ↓
-Phase 8 (派工可靠性強化) 🔄 (start 2026-08-20)
+Phase 8 (派工可靠性強化) ✅ Wave 1-2 (2026-08-20)
     ↓
-Phase 9 (OpenCode/Codex ScheduleWakeup) ⏳ (start 2026-09-30)
+Phase 9 (Dispatch Audit Log — Tracer) 🔄 (start 2026-08-25)
     ↓
-Phase 10 (Hermes 集成) ⏳ (start 2026-10-31)
+Phase 10 (Dispatch Audit Log — Hardening) ⏳ (start 2026-08-28)
+    ↓
+Phase 11 (Dispatch Audit Log — Central Repo) ⏳ (start 2026-08-31)
+    ↓
+Phase 12 (OpenCode/Codex ScheduleWakeup) ⏳ (start 2026-09-30)
+    ↓
+Phase 13 (Hermes 集成) ⏳ (start 2026-10-31)
 ```
 
 **Milestone 1.1 必須完成**才能進入 Milestone 1.2。  
 **Milestone 1.2 必須完成**才能進入 Phase 6。  
-**Phase 6-10 可基於需求優先順序調整。**
+**Phase 8 Wave 1-2 必須完成**才能進入 Phase 9。  
+**Phase 9-11 順序執行**（每個 phase 依賴前一個完成）。
 
 ---
 
@@ -404,11 +565,14 @@ Phase 10 (Hermes 集成) ⏳ (start 2026-10-31)
 | 5（集成驗證） | 0.5h | 1h | 1.5h | 3h |
 | 6（社區反饋） | 16h | 4h | 8h | 28h |
 | 7（跨運行時派工容錯） | 完成 | 完成 | 完成 | ✅ 完成 |
-| 8（派工可靠性強化） | 3h | 1h | 1h | 5h |
-| 9（OpenCode/Codex） | 32h | 8h | 16h | 56h |
-| 10（Hermes） | 48h | 12h | 24h | 84h |
+| 8（派工可靠性強化） | 3h | 1h | 1h | ✅ 完成（Wave 1-2） |
+| 9（Dispatch Audit — Tracer） | 4h | 1h | 2h | 7h |
+| 10（Dispatch Audit — Hardening） | 6h | 1.5h | 2h | 9.5h |
+| 11（Dispatch Audit — Central Repo） | 5h | 1h | 3h | 9h |
+| 12（OpenCode/Codex） | 32h | 8h | 16h | 56h |
+| 13（Hermes） | 48h | 12h | 24h | 84h |
 
-**總體估算**: ~184 小時 ≈ 4.6 週 (全職)
+**總體估算**: ~201.5 小時 ≈ 5 週 (全職)
 
 ---
 
@@ -427,12 +591,14 @@ Phase 10 (Hermes 集成) ⏳ (start 2026-10-31)
 
 若時間或資源限制，優先順序：
 
-1. **高**: Phase 1（GitHub 推送）
-2. **高**: Milestone 1.2 / Phase 2-5（派工韌性與重試）
-3. **中**: Phase 6（社區驗證）
-4. **高**: Phase 8（派工可靠性強化——修補 Phase 7 驗證期間發現的診斷/timeout 缺口）
-5. **中**: Phase 9（OpenCode 支持）
-6. **低**: Phase 10（Hermes 集成）
+1. **高**: Phase 1（GitHub 推送）✅ 完成
+2. **高**: Milestone 1.2 / Phase 2-5（派工韌性與重試）✅ 完成
+3. **中**: Phase 6（社區驗證）✅ 完成
+4. **高**: Phase 7（跨運行時派工容錯）✅ 完成
+5. **高**: Phase 8（派工可靠性強化）✅ 完成
+6. **高**: Phase 9-11（派工中央審計日誌系統）🔄 執行中
+7. **中**: Phase 12（OpenCode ScheduleWakeup）
+8. **低**: Phase 13（Hermes 集成）
 
 ---
 
