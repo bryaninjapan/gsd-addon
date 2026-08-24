@@ -343,12 +343,18 @@ if [[ ! -f "$TARGET_DIR/.planning/ROADMAP.md" ]]; then
 fi
 
 # 驗證 PHASE 有定義在目標 ROADMAP 中(reuse extract_phase_section,與派工時讀的段落一致)
+# 注意:PHASE_SECTION 可能為空(若 ROADMAP.md 未採用「## Phase X」段落格式)
+# 但若 Phase 完全不在 ROADMAP 中,列出可用 phases 並拒絕
 PHASE_SECTION="$(extract_phase_section)"
 if [[ -z "${PHASE_SECTION//[[:space:]]/}" ]]; then
-  AVAILABLE="$(grep -oE '^##+ Phase [0-9]+(\.[0-9]+)?' "$TARGET_DIR/.planning/ROADMAP.md" | grep -oE '[0-9]+(\.[0-9]+)?' | sort -u | tr '\n' ' ')"
-  echo "✗ FAIL: Phase $PHASE 不在 ROADMAP 中: $TARGET_DIR/.planning/ROADMAP.md"
-  echo "HINT: 可用的 phase: $AVAILABLE"
-  exit 1
+  # Check if this phase exists at all in ROADMAP (even without a section)
+  if ! grep -q "^##[#]* Phase ${PHASE}[:.]" "$TARGET_DIR/.planning/ROADMAP.md" 2>/dev/null; then
+    echo "✗ FAIL: Phase $PHASE 不在 ROADMAP 中"
+    AVAILABLE_PHASES="$(grep '^##[#]* Phase [0-9]' "$TARGET_DIR/.planning/ROADMAP.md" 2>/dev/null | sed 's/^.*Phase \([0-9.]*\).*/\1/' | tr '\n' ',' | sed 's/,$//')"
+    echo "HINT: 可用的 phase: ${AVAILABLE_PHASES:-N/A}"
+    exit 1
+  fi
+  PHASE_SECTION="(Phase $PHASE — ROADMAP section not found; executor will read PLAN.md directly)"
 fi
 
 # 註:先前這裡會呼叫 gsd-permission-audit.sh 檢查 opencode.json 跨目錄白名單。
