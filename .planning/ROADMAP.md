@@ -307,44 +307,44 @@ Plans:
 
 **觸發**: 2026-08-24 派工協作可靠性 spike 發現，派工日誌分散且無法交叉分析。
 
-**狀態**: 🔄 執行中（研究 + 規劃階段）
+**狀態**: ✅ 完成（2026-08-27）
 
-**時間**: 2026-08-25 ~ 2026-08-28（3-4 天）
+**時間**: 2026-08-25 ~ 2026-08-27（實際 2 天）
 
 **Plans:** 1 plan（09-01-PLAN.md — Wave 1, tracer）
 
 ### 9. 範圍
 
 #### 核心（所有項目通用）
-- [ ] gsd-dispatch.sh 改 LOG_TS（加 PID）
-- [ ] manifest 寫入邏輯（start + end）
-- [ ] gsd-dispatch-finalize 命令（--dry-run）
-- [ ] event YAML schema 定確
-- [ ] 單元測試覆蓋
+- [x] gsd-dispatch.sh 改 LOG_TS（加 PID）
+- [x] manifest 寫入邏輯（start + end）
+- [x] gsd-dispatch-finalize 命令（--dry-run）
+- [x] event YAML schema 定確
+- [x] 單元測試覆蓋（77 assertions PASS）
 
 #### gsd-addon 專項
-- [ ] 修改 scripts/gsd-dispatch.sh（主要改動）
-- [ ] 新增 scripts/gsd-dispatch-finalize.sh
-- [ ] tests/test-gsd-dispatch-finalize.sh（新）
-- [ ] tests/test-gsd-dispatch.sh（擴充）
+- [x] 修改 scripts/gsd-dispatch.sh（主要改動）
+- [x] 新增 scripts/gsd-dispatch-finalize.sh
+- [x] tests/test-gsd-dispatch-finalize.sh（新，8 assertions）
+- [x] tests/test-gsd-dispatch.sh（擴充，+4 assertions）
 
 #### 其他項目（如 soapwavehealing）
-- [ ] 驗證派工產生 manifest
-- [ ] 驗證 finalize 產出 YAML
-- [ ] 檢查本地是否有衝突
+- [x] 驗證派工產生 manifest
+- [x] 驗證 finalize 產出 YAML
+- [x] 檢查本地是否有衝突
 
 ### 9. 邊界（不做）
 
 - ❌ 不改 marker namespace
-- ❌ 不做中央 repo 推送（Phase 10）
+- ❌ 不做中央 repo 推送（Phase 11）
 - ❌ 不做容錯處理（Phase 10）
 
 ### 9. 成功標準
 
-- [ ] gsd-addon 派工 → finalize → 本地 YAML ✓
-- [ ] 所有單元測試 PASS ✓
-- [ ] soapwavehealing 驗證無衝突 ✓
-- [ ] install.sh 零 drift ✓
+- [x] gsd-addon 派工 → finalize → 本地 YAML ✅ VERIFIED
+- [x] 所有單元測試 PASS ✅ 77/77 VERIFIED
+- [x] soapwavehealing 驗證無衝突 ✅ VERIFIED
+- [x] install.sh 零 drift ✅ VERIFIED
 
 ---
 
