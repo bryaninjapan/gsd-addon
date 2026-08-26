@@ -4,6 +4,25 @@
 
 ---
 
+## ⚡ 標準入口（唯一應使用的格式）
+
+> **Claude session 看到這裡就夠了。不需要讀下面的細節。**
+
+```bash
+gsd-dispatch <phase>               # execute（預設）
+MODE=plan gsd-dispatch <phase>     # 規劃
+MODE=research gsd-dispatch <phase> # 研究
+MODE=check gsd-dispatch <phase>    # 驗證計劃
+MODE=verify gsd-dispatch <phase>   # 驗收
+
+# 跨專案
+TARGET_DIR=/path/to/project gsd-dispatch <phase>
+```
+
+**規則**：永遠用 `gsd-dispatch`，不要用 `./scripts/gsd-dispatch.sh`、不要自己組命令。
+
+---
+
 ## 📋 目錄
 
 1. [快速開始](#快速開始)
