@@ -406,6 +406,71 @@ else
   fail "OPENCODE_SELF regex missing soldier-logs"
 fi
 
+# --- (5b) Phase 9: manifest lifecycle + finalize chain (plan 09-01 Task 4) ---
+# fixture with an initial commit so git_before/after resolve to real SHAs
+FIX_MAN="$TMPDIR_FIXTURES/fix-man"
+mkdir -p "$FIX_MAN/.planning/phases/09-fixture"
+git init -q "$FIX_MAN"
+cat > "$FIX_MAN/.planning/ROADMAP.md" <<'EOF'
+# Fixture Manifest Roadmap
+
+### Phase 9: Fixture Manifest Phase
+Analyze the existing codebase.
+EOF
+(
+  cd "$FIX_MAN"
+  git add .planning/ROADMAP.md
+  git -c user.email=t@t -c user.name=t commit -qm init
+)
+
+# 1. DRY_RUN LOG_TS assertion: matches YYYYMMDD-HHMMSS-PID
+OUT_MAN_DRY="$(run_dry "$FIX_MAN" 9)"
+if printf '%s\n' "$OUT_MAN_DRY" | grep -qE '^DRY_RUN: LOG_TS=[0-9]{8}-[0-9]{6}-[0-9]+$'; then
+  pass "LOG_TS dry-run: matches YYYYMMDD-HHMMSS-PID"
+else
+  fail "LOG_TS dry-run: $OUT_MAN_DRY"
+fi
+
+# 2. stub-opencode phase-9 dispatch → manifest created with start+end fields
+OUT_MAN_LIVE="$(cd "$FIX_MAN" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute bash "$SCRIPT" 9 2>&1)"
+RC_MAN_LIVE=$?
+MANIFEST_MAN="$(ls "$FIX_MAN"/.planning/soldier-logs/phase-9-*-manifest.json 2>/dev/null | head -1)"
+MAN_PASS=1
+if [[ $RC_MAN_LIVE -ne 0 ]]; then MAN_PASS=0; fi
+if [[ -z "$MANIFEST_MAN" ]] || [[ ! -f "$MANIFEST_MAN" ]]; then MAN_PASS=0; fi
+if [[ -n "$MANIFEST_MAN" ]]; then
+  if ! grep -q '"dispatch_id": "9-' "$MANIFEST_MAN"; then MAN_PASS=0; fi
+  if grep -q '"finalized": true' "$MANIFEST_MAN"; then MAN_PASS=0; fi
+  if ! grep -q '"timestamp_start"' "$MANIFEST_MAN"; then MAN_PASS=0; fi
+  if ! grep -q '"timestamp_end"' "$MANIFEST_MAN"; then MAN_PASS=0; fi
+  if ! grep -q '"exit_code": 0' "$MANIFEST_MAN"; then MAN_PASS=0; fi
+fi
+if [[ $MAN_PASS -eq 1 ]]; then
+  pass "phase-9 stub dispatch: manifest with dispatch_id 9-..., start+end, exit 0, unfinalized"
+else
+  fail "manifest creation: rc=$RC_MAN_LIVE manifest=$MANIFEST_MAN"
+fi
+
+# 3. same-second uniqueness: second dispatch yields a distinct manifest (PID suffix)
+( cd "$FIX_MAN" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute bash "$SCRIPT" 9 >/dev/null 2>&1 )
+MAN_COUNT="$(ls "$FIX_MAN"/.planning/soldier-logs/phase-9-*-manifest.json 2>/dev/null | wc -l | tr -d ' ')"
+if [[ "$MAN_COUNT" -ge 2 ]]; then
+  pass "same-second uniqueness: $MAN_COUNT distinct phase-9 manifests (PID suffix)"
+else
+  fail "same-second uniqueness: only $MAN_COUNT manifest"
+fi
+
+# 4. chained dispatch→finalize: emitted YAML dispatch.id == manifest dispatch_id
+MANIFEST_LATEST="$(ls "$FIX_MAN"/.planning/soldier-logs/phase-9-*-manifest.json 2>/dev/null | sort | tail -1)"
+MAN_ID="$(python3 -c "import json,sys; print(json.load(open('$MANIFEST_LATEST'))['dispatch_id'])")"
+OUT_FIN="$(bash "$REPO_ROOT/scripts/gsd-dispatch-finalize.sh" --project "$FIX_MAN" --dry-run 2>&1)"
+RC_FIN=$?
+if [[ $RC_FIN -eq 0 ]] && printf '%s\n' "$OUT_FIN" | grep -q "id: $MAN_ID"; then
+  pass "chained dispatch→finalize: YAML dispatch.id == manifest dispatch_id ($MAN_ID)"
+else
+  fail "chained finalize: rc=$RC_FIN out=$OUT_FIN"
+fi
+
 # --- (6) soft idle timeout (plan 08-02 Task 2) ---
 # config validation: DISPATCH_IDLE_TIMEOUT non-integer / negative rejected with HINT
 OUT_IDLE_BAD="$(env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_IDLE_TIMEOUT=abc bash "$SCRIPT" 1 2>&1 || true)"
