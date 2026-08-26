@@ -193,9 +193,12 @@ SERVER_URL="${SERVER_URL:-}"
 # 士兵 log 與 debug log 共用同一個 LOG_TS(單次 date 呼叫),保證兩個檔名共享
 # 同一時間戳 stem,才不會因跨秒鐘導致兩個檔對不上。
 LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
-LOG_TS="$(date +%Y%m%d-%H%M%S)"
+# -$$(dispatcher PID)確保同一秒、同 phase 的並發派工檔名不互撞(Phase 9 R1)
+LOG_TS="$(date +%Y%m%d-%H%M%S)-$$"
 LOG_FILE="${LOG_DIR}/phase-${PHASE}-${LOG_TS}.log"
 DEBUG_LOG_FILE="${LOG_DIR}/phase-${PHASE}-${LOG_TS}-debug.log"
+# 每份派工的中央審計 manifest(start+end 兩段),由 gsd-dispatch-finalize.sh 讀取
+MANIFEST_PATH="${LOG_DIR}/phase-${PHASE}-${LOG_TS}-manifest.json"
 PROMPTS_DIR="${PROJECT_DIR}/prompts"
 TODAY="$(date +%Y-%m-%d)"
 DISPATCH_LOG_LEVEL="${DISPATCH_LOG_LEVEL:-DEBUG}"
@@ -322,6 +325,98 @@ print(text)
 # longer needed. The function was never called; it has been deleted rather than retained
 # as dead code.
 
+# ---- 派工中央審計 manifest(Phase 9 R2/R3)----
+# 每次派工寫一份 phase-<PHASE>-<LOG_TS>-manifest.json(start + end 兩段),
+# 由 gsd-dispatch-finalize.sh 讀取並彙整成結構化 event YAML。
+# 一律用 python3 寫 JSON(避免手刻 bash JSON),原子寫入(temp + mv);
+# 失敗時僅警告、不中斷派工(partial manifest 仍有價值)。
+
+# 從 -debug.log 擷取 opencode session id(Phase 9 R3)。
+# 錨定第一個 `message=created id=ses_...`;附帶時才用 `session.id=` fallback。
+# 即使失敗的派工也能取到(已在 08-RESEARCH-PRECISE 驗證)。
+extract_session_id() {  # arg: debug_log 路徑 → stdout ses_... 或 ""
+  grep -m1 -oE 'message=created id=ses_[A-Za-z0-9]+' "$1" | sed 's/.*id=//' \
+    || grep -m1 -oE 'session\.id=ses_[A-Za-z0-9]+' "$1" | sed 's/.*id=//' \
+    || true
+}
+
+write_manifest_start() {
+  local git_before
+  git_before="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
+  if ! TARGET_DIR="$TARGET_DIR" PHASE="$PHASE" LOG_TS="$LOG_TS" MODE="$MODE" MODEL="$MODEL" \
+       VARIANT="${VARIANT:-}" LOG_FILE="$LOG_FILE" DEBUG_LOG_FILE="$DEBUG_LOG_FILE" \
+       GIT_BEFORE="$git_before" TIMEOUT_HARD="3600" TIMEOUT_IDLE="$DISPATCH_IDLE_TIMEOUT" \
+       MANIFEST_PATH="$MANIFEST_PATH" python3 -c '
+import json, os
+from datetime import datetime
+tgt = os.environ["TARGET_DIR"]
+manifest = {
+    "dispatch_id": "%s-%s" % (os.environ["PHASE"], os.environ["LOG_TS"]),
+    "project": tgt,
+    "phase": os.environ["PHASE"],
+    "mode": os.environ["MODE"],
+    "model": os.environ["MODEL"],
+    "variant": os.environ.get("VARIANT", ""),
+    "timestamp_start": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "soldier_log": os.path.relpath(os.environ["LOG_FILE"], tgt),
+    "debug_log": os.path.relpath(os.environ["DEBUG_LOG_FILE"], tgt),
+    "git_before": os.environ["GIT_BEFORE"],
+    "timeout_hard": int(os.environ["TIMEOUT_HARD"]),
+    "timeout_idle": int(os.environ["TIMEOUT_IDLE"]),
+    "status": "in_progress",
+    "finalized": False,
+}
+mp = os.environ["MANIFEST_PATH"]
+tmp = mp + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(manifest, f, indent=2)
+os.rename(tmp, mp)
+'; then
+    echo "⚠️  警告: 無法寫入 manifest start 段 ($MANIFEST_PATH)" >&2
+  fi
+}
+
+# end 段:重新開啟 + 合併(而非覆寫),讓被 SIGTERM 中斷的派工保有 start-only manifest,
+# 以便 finalize 用「缺 end 段」判別 interrupted。在任何 exit 之前都要呼叫。
+write_manifest_end() {
+  local mpath="${1:-$MANIFEST_PATH}" session_id git_after idle_fired
+  session_id="$(extract_session_id "$DEBUG_LOG_FILE")"
+  git_after="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
+  idle_fired="false"; [[ $DISPATCH_RC -eq 125 ]] && idle_fired="true"
+  if ! MANIFEST_PATH="$mpath" EXIT_CODE="$DISPATCH_RC" SESSION_ID="$session_id" \
+       GIT_AFTER="$git_after" SUMMARY_MD="${SUMMARY:-}" IDLE_FIRED="$idle_fired" python3 -c '
+import json, os
+from datetime import datetime
+mp = os.environ["MANIFEST_PATH"]
+with open(mp) as f:
+    m = json.load(f)
+start = m.get("timestamp_start")
+duration = None
+if start:
+    try:
+        t0 = datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ")
+        duration = int((datetime.utcnow() - t0).total_seconds())
+    except Exception:
+        duration = None
+m["timestamp_end"] = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+if duration is not None:
+    m["duration_seconds"] = duration
+m["exit_code"] = int(os.environ["EXIT_CODE"])
+m["opencode_session_id"] = os.environ["SESSION_ID"]
+m["git_after"] = os.environ["GIT_AFTER"]
+m["summary_md"] = os.environ["SUMMARY_MD"]
+m["idle_fired"] = os.environ["IDLE_FIRED"] == "true"
+m["status"] = "completed" if int(os.environ["EXIT_CODE"]) == 0 else "failed"
+m["finalized"] = False
+tmp = mp + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(m, f, indent=2)
+os.rename(tmp, mp)
+'; then
+    echo "⚠️  警告: 無法寫入 manifest end 段 ($mpath)" >&2
+  fi
+}
+
 # ---- 派工前檢查:TARGET_DIR 有效性(本地 + 跨專案都驗證) ----
 # 驗證 TARGET_DIR 存在且是目錄
 if [[ ! -d "$TARGET_DIR" ]]; then
@@ -364,6 +459,7 @@ if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   echo "DRY_RUN: LOG_FILE=$LOG_FILE"
   echo "DRY_RUN: DEBUG_LOG_FILE=$DEBUG_LOG_FILE"
   echo "DRY_RUN: LOG_LEVEL=$DISPATCH_LOG_LEVEL"
+  echo "DRY_RUN: LOG_TS=$LOG_TS"
   echo "DRY_RUN: IDLE_TIMEOUT=$DISPATCH_IDLE_TIMEOUT"
   echo "DRY_RUN: PHASE=$PHASE"
   echo "DRY_RUN: MODE=$MODE"
@@ -377,6 +473,8 @@ fi
 
 # 前置檢查通過後才建立日誌目錄(避免在無效 TARGET_DIR 下誤建 .planning/soldier-logs)
 mkdir -p "$LOG_DIR"
+# 派工前寫入 manifest start 段(緊接 mkdir,在 opencode 執行之前;Phase 9 R2)
+write_manifest_start
 
 # ---- 派工前快照(供軍師事後比對) ----
 GIT_BEFORE="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
@@ -461,6 +559,8 @@ if [[ $LOG_SIZE -eq 0 ]]; then
   echo "✗ FAIL: log 檔 0 bytes — 士兵執行失敗或 process 被殺"
   echo "  檔案: $LOG_FILE"
   echo "  Debug 日誌($(wc -c < "$DEBUG_LOG_FILE" 2>/dev/null || echo 0) bytes): $DEBUG_LOG_FILE"
+  # W6:即使 log 0-byte 也要寫 manifest end(歸類 failed,因派工確實跑了但無產出)
+  write_manifest_end
   exit 1
 else
   echo "✓ log 檔大小: $LOG_SIZE bytes"
@@ -642,4 +742,6 @@ echo "════════════════════════�
 # ---- 回傳派工結果(供 retry wrapper / 呼叫方判斷成敗)----
 # 之前這裡一律隱式 exit 0,即使 opencode 失敗也傳 0,retry wrapper 因而
 # 無法偵測失敗。現在把 DISPATCH_RC 傳出去:成功=0,逾時=124,其他=opencode exit code。
+# 寫入 manifest end 段(含 summary_md / session id / status;Phase 9 R2/R3)後再回傳。
+write_manifest_end
 exit "$DISPATCH_RC"
