@@ -335,8 +335,8 @@ print(text)
 # 錨定第一個 `message=created id=ses_...`;附帶時才用 `session.id=` fallback。
 # 即使失敗的派工也能取到(已在 08-RESEARCH-PRECISE 驗證)。
 extract_session_id() {  # arg: debug_log 路徑 → stdout ses_... 或 ""
-  grep -m1 -oE 'message=created id=ses_[A-Za-z0-9]+' "$1" | sed 's/.*id=//' \
-    || grep -m1 -oE 'session\.id=ses_[A-Za-z0-9]+' "$1" | sed 's/.*id=//' \
+  grep -m1 -oE 'message=created id=ses_[A-Za-z0-9_]+' "$1" | sed 's/.*id=//' \
+    || grep -m1 -oE 'session\.id=ses_[A-Za-z0-9_]+' "$1" | sed 's/.*id=//' \
     || true
 }
 
