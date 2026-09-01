@@ -162,6 +162,13 @@ else
   fail "error case: rc=$RC_F out=$OUT_F"
 fi
 
+# Fixture F (enhanced): error message also points at the mode_pending diagnostic
+if printf '%s\n' "$OUT_F" | grep -q "Tip: run 'gsd-dispatch-debug mode_pending'"; then
+  pass "Tip message verified"
+else
+  fail "Tip message missing from no-manifest error: $OUT_F"
+fi
+
 echo ""
 echo "── 結果: $PASS_COUNT PASS / $FAIL_COUNT FAIL ──────────────"
 if [[ $FAIL_COUNT -gt 0 ]]; then

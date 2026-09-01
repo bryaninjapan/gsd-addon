@@ -99,7 +99,7 @@ for path in candidates:
 
 if manifest is None:
     avail = ", ".join(os.path.basename(p) for p in candidates)
-    sys.stderr.write("✗ 沒有找到未 finalize 的 manifest: %s\n" % log_dir)
+    sys.stderr.write("✗ 沒有找到未 finalize 的 manifest: %s Tip: run 'gsd-dispatch-debug mode_pending' to see pending dispatches.\n" % log_dir)
     if avail:
         sys.stderr.write("  現有 manifest: %s\n" % avail)
     sys.exit(1)
