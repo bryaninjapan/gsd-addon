@@ -359,8 +359,8 @@ Plans:
 **時間**: 2026-08-28 ~ 2026-08-31（3-4 天）
 
 **Plans:** 2 plans
-- Plan 10-01: Core Implementations (Wave 2-3) — Tasks 1-5: manifest/session-id/mode_pending/git-fix/wrapper
-- Plan 10-02: Complete Test Coverage (Wave 4) — Task 6: +20 assertions, multi-project E2E
+- Plan 10-01: Core Implementations (Wave 2-3) — Tasks 1-5: manifest/session-id/mode_pending/git-fix/wrapper (+15 assertions)
+- Plan 10-02: Baseline Persistence & E2E Hardening (Wave 4) — Task 6-7: baseline persistence + (+3 net-new assertions)
 
 ### 10. 範圍
 
@@ -389,9 +389,11 @@ Plans:
 
 ### 10. 成功標準
 
-- [ ] manifest 缺失時 finalize 仍可用 ✓
-- [ ] --list-pending 列正確 ✓
-- [ ] 完整測試覆蓋 ✓
+- [ ] 15 assertions（10-01 Tasks 1-5）已驗證通過 ✓
+- [ ] Baseline 持久化機制實現（遵循 gsd-core 反模式 #1478） ✓
+- [ ] +3 net-new E2E assertions（7a/7b/7c 並發驗證）通過 ✓
+- [ ] 最終 net-new assertions = 18（15 from 10-01 Tasks 1-5 + 3 from 10-02 E2E） ✓
+  - **註**：「18 個 net-new 斷言」指 Phase 10 相對於 Phase 9 的淨新增。絕對 PASS 計數（全部套件累積）會因既有測試而更高（≈89）。
 - [ ] 多項目並發驗證通過 ✓
 
 ---

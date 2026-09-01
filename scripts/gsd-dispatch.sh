@@ -170,9 +170,42 @@ _idle_watch() {
 
 
 
+# ---- 讀取 OpenCode 配置中的模型 ----
+# 優先級: CLI 參數 > 環境變數 > OpenCode 配置 > 默認值
+read_opencode_config_model() {
+  local config_file="$HOME/.config/opencode/opencode.json"
+  if [[ -f "$config_file" ]]; then
+    python3 -c "
+import json, sys
+try:
+    with open('$config_file', 'r') as f:
+        config = json.load(f)
+        model = config.get('model', '')
+        if model:
+            print(model)
+except Exception as e:
+    pass
+" 2>/dev/null || true
+  fi
+}
+
 # ---- 參數 ----
 PHASE="${1:-}"
-MODEL="${2:-${MODEL:-opencode-go/deepseek-v4-flash}}"
+# 優先級: CLI > ENV > OpenCode配置 > 默認值
+OPENCODE_CONFIG_MODEL="$(read_opencode_config_model)"
+CLI_MODEL="${2:-}"
+ENV_MODEL="${MODEL:-}"
+DEFAULT_MODEL="agnes-2.5-flash"
+
+if [[ -n "$CLI_MODEL" ]]; then
+  MODEL="$CLI_MODEL"
+elif [[ -n "$ENV_MODEL" ]]; then
+  MODEL="$ENV_MODEL"
+elif [[ -n "$OPENCODE_CONFIG_MODEL" ]]; then
+  MODEL="$OPENCODE_CONFIG_MODEL"
+else
+  MODEL="$DEFAULT_MODEL"
+fi
 VARIANT="${VARIANT:-high}"
 case "$VARIANT" in
   high|max|minimal) ;;

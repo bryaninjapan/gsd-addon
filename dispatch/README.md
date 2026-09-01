@@ -76,22 +76,46 @@ ScheduleWakeup({
 
 ---
 
-## ⚙️ 環境變數
+## ⚙️ 環境變數 & 模型選擇
+
+模型優先級（高 → 低）：
+1. **CLI 參數** — 最高優先
+2. **MODEL 環境變數** — 次級
+3. **OpenCode 配置** — `~/.config/opencode/opencode.json`
+4. **預設值** — `agnes-2.5-flash`
 
 ```bash
 MODE              # 派工模式: research | plan | execute（預設）
-MODEL             # 士兵模型: opencode-go/deepseek-v4-flash（預設）
+MODEL             # 士兵模型（環境變數）— 覆蓋 OpenCode 配置
 VARIANT           # 推理 effort: minimal | high（預設）| max
 SERVER_URL        # 共享 server 地址（設了就 attach）
 TARGET_DIR        # 跨項目派工的目標專案（預設=派工源）
-OPENCODE_CONFIG   # .opencode.json 路徑
 ```
 
 **例**：
 ```bash
+# 用 OpenCode 配置中的模型（推薦）
+./scripts/gsd-dispatch.sh 8
+
+# CLI 參數覆蓋（一次性）
+./scripts/gsd-dispatch.sh 8 opencode-go/kimi-k2.6
+
+# 環境變數覆蓋（暫時）
+MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8
+
+# 組合使用
 MODE=plan VARIANT=max ./scripts/gsd-dispatch.sh 5
 TARGET_DIR=/etf ./scripts/gsd-dispatch.sh 8 opencode-go/kimi-k2.6
 SERVER_URL=http://localhost:4096 ./scripts/gsd-dispatch.sh 3
+```
+
+**設定 OpenCode 預設模型**：
+編輯 `~/.config/opencode/opencode.json`：
+```json
+{
+  "model": "opencode-go/deepseek-v4-flash",
+  "permission": "allow"
+}
 ```
 
 ---

@@ -1,0 +1,23 @@
+{
+  "dispatch_id": "10-20260901-144307-69993",
+  "project": "/Users/bryan/Documents/gsd-addon",
+  "phase": "10",
+  "mode": "check",
+  "model": "agnes-2.5-flash",
+  "variant": "high",
+  "timestamp_start": "2026-09-01T05:43:08Z",
+  "soldier_log": ".planning/soldier-logs/phase-10-20260901-144307-69993.log",
+  "debug_log": ".planning/soldier-logs/phase-10-20260901-144307-69993-debug.log",
+  "git_before": "1633753729e1adf68855270b1572910fdc51a6dd",
+  "timeout_hard": 3600,
+  "timeout_idle": 600,
+  "status": "failed",
+  "finalized": false,
+  "timestamp_end": "2026-09-01T05:43:09Z",
+  "duration_seconds": 1,
+  "exit_code": 1,
+  "opencode_session_id": "ses_fa481daacffeANt45IPc1ufAd6",
+  "git_after": "1633753729e1adf68855270b1572910fdc51a6dd",
+  "summary_md": "",
+  "idle_fired": false
+}

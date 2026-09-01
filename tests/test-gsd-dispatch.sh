@@ -334,6 +334,13 @@ cat > "$STUB_BIN/opencode" <<EOF
 #!/bin/bash
 echo "STUB_STDOUT_MARKER dispatch-complete"
 echo "STUB_STDERR_MARKER debug-stream" >&2
+# Emit session line to debug log (for extract_session_id testing)
+if [[ -n "\${STUB_SESSION_LINE:-}" ]]; then
+  echo "\$STUB_SESSION_LINE" >&2
+else
+  # Default: emit opencode-style session line
+  echo "message=created id=ses_$(date +%s%N)" >&2
+fi
 if [[ -n "\${STUB_ARGS_OUT:-}" ]]; then
   printf '%s\n' "\$@" > "\$STUB_ARGS_OUT"
 fi

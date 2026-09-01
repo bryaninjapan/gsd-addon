@@ -1,0 +1,16 @@
+{
+  "dispatch_id": "10-20260901-144323-70405",
+  "project": "/Users/bryan/Documents/gsd-addon",
+  "phase": "10",
+  "mode": "check",
+  "model": "opencode-go/deepseek-v4-flash",
+  "variant": "high",
+  "timestamp_start": "2026-09-01T05:43:23Z",
+  "soldier_log": ".planning/soldier-logs/phase-10-20260901-144323-70405.log",
+  "debug_log": ".planning/soldier-logs/phase-10-20260901-144323-70405-debug.log",
+  "git_before": "1633753729e1adf68855270b1572910fdc51a6dd",
+  "timeout_hard": 3600,
+  "timeout_idle": 600,
+  "status": "in_progress",
+  "finalized": false
+}

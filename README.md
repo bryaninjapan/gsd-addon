@@ -99,6 +99,49 @@ gsd-dispatch 1 local      # Phase 1, local environment
 gsd-dispatch 2 staging    # Phase 2, staging environment
 ```
 
+**Model Configuration:**
+
+The dispatch system uses AI agents (soldiers) to execute phases. Models are selected with this priority:
+
+**Priority (highest → lowest):**
+1. CLI argument: `./scripts/gsd-dispatch.sh 8 opencode-go/kimi-k2.6`
+2. Environment variable: `MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8`
+3. OpenCode config: `~/.config/opencode/opencode.json` (model field)
+4. Default: `agnes-2.5-flash`
+
+```bash
+# Use OpenCode config (recommended for consistency)
+./scripts/gsd-dispatch.sh 8
+
+# Override with environment variable (temporary)
+MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8
+
+# Override with CLI argument (one-time override)
+./scripts/gsd-dispatch.sh 8 opencode-go/kimi-k2.6
+
+# Control reasoning effort
+VARIANT=minimal ./scripts/gsd-dispatch.sh 8  # faster, cheaper
+VARIANT=high ./scripts/gsd-dispatch.sh 8     # default
+VARIANT=max ./scripts/gsd-dispatch.sh 8      # slowest, best reasoning
+```
+
+**Available Models** (via OpenCode integrations):
+- `agnes-2.5-flash` — Default (Hermes/Agnes)
+- `opencode-go/deepseek-v4-flash` — DeepSeek (OpenCode)
+- `opencode-go/kimi-k2.6` — Kimi (OpenCode)
+- Any model available in your configured providers
+
+**Setting OpenCode Default Model:**
+Edit `~/.config/opencode/opencode.json`:
+```json
+{
+  "model": "opencode-go/deepseek-v4-flash",
+  ...
+}
+```
+
+See `./scripts/gsd-dispatch.sh -h` for all dispatch modes and options.
+
 ### Manage Configuration
 
 ```bash

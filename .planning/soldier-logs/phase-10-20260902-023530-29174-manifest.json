@@ -1,0 +1,23 @@
+{
+  "dispatch_id": "10-20260902-023530-29174",
+  "project": "/Users/bryan/Documents/gsd-addon",
+  "phase": "10",
+  "mode": "execute",
+  "model": "MODE=check",
+  "variant": "high",
+  "timestamp_start": "2026-09-01T17:35:30Z",
+  "soldier_log": ".planning/soldier-logs/phase-10-20260902-023530-29174.log",
+  "debug_log": ".planning/soldier-logs/phase-10-20260902-023530-29174-debug.log",
+  "git_before": "e9d53966dc4980c435afb4c508e6fd38a3dcdea7",
+  "timeout_hard": 3600,
+  "timeout_idle": 600,
+  "status": "failed",
+  "finalized": false,
+  "timestamp_end": "2026-09-01T17:35:31Z",
+  "duration_seconds": 1,
+  "exit_code": 1,
+  "opencode_session_id": "ses_fa1f5a8e3ffeS2ojlOIvAyHHK0",
+  "git_after": "e9d53966dc4980c435afb4c508e6fd38a3dcdea7",
+  "summary_md": "",
+  "idle_fired": false
+}
