@@ -514,6 +514,97 @@ else
   fail "Session ID Case 3: got '$SID_C3', expected ses_env"
 fi
 
+# --- (5e) Phase 10 Task 4: git before/after edge cases (unborn-branch fix) ---
+# git_before must be an exact SHA or 'no-git' — never the "HEAD\nno-git" garbage
+git_before_of() {
+  local dir="$1"
+  local manifest
+  manifest="$(ls "$dir"/.planning/soldier-logs/phase-10-*-manifest.json 2>/dev/null | sort | tail -1)"
+  python3 -c "import json; print(json.load(open('$manifest')).get('git_before',''))" 2>/dev/null
+}
+
+# Case 1 (Normal): committed repo → real 40-char SHA, no newline garbage
+FIX_GIT1="$TMPDIR_FIXTURES/fix-git1"
+mkdir -p "$FIX_GIT1/.planning/phases/10-fixture"
+git init -q "$FIX_GIT1"
+cat > "$FIX_GIT1/.planning/ROADMAP.md" <<'EOF'
+# Git Edge Roadmap 1
+
+### Phase 10: Git Edge Phase 1
+Text.
+EOF
+(
+  cd "$FIX_GIT1"
+  git add .planning/ROADMAP.md
+  git -c user.email=t@t -c user.name=t commit -qm init
+)
+( cd "$FIX_GIT1" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute bash "$SCRIPT" 10 >/dev/null 2>&1 )
+GB1="$(git_before_of "$FIX_GIT1")"
+if echo "$GB1" | grep -qE '^[0-9a-f]{40}$'; then
+  pass "Git unborn branch fix verified (case 1: committed repo → clean 40-char SHA)"
+else
+  fail "Git case 1: got '$GB1', expected 40-char SHA"
+fi
+
+# Case 2 (Unborn branch): HEAD doesn't exist yet → exact no-git
+FIX_GIT2="$TMPDIR_FIXTURES/fix-git2"
+mkdir -p "$FIX_GIT2/.planning/phases/10-fixture"
+git init -q "$FIX_GIT2"
+cat > "$FIX_GIT2/.planning/ROADMAP.md" <<'EOF'
+# Git Edge Roadmap 2
+
+### Phase 10: Git Edge Phase 2
+Text.
+EOF
+( cd "$FIX_GIT2" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute bash "$SCRIPT" 10 >/dev/null 2>&1 )
+GB2="$(git_before_of "$FIX_GIT2")"
+if [[ "$GB2" == "no-git" ]]; then
+  pass "Git unborn branch fix verified (case 2: unborn branch → exact no-git, no HEAD garbage)"
+else
+  fail "Git case 2: got '$GB2', expected exactly no-git"
+fi
+
+# Case 3 (Detached HEAD): direct SHA
+FIX_GIT3="$TMPDIR_FIXTURES/fix-git3"
+mkdir -p "$FIX_GIT3/.planning/phases/10-fixture"
+git init -q "$FIX_GIT3"
+cat > "$FIX_GIT3/.planning/ROADMAP.md" <<'EOF'
+# Git Edge Roadmap 3
+
+### Phase 10: Git Edge Phase 3
+Text.
+EOF
+(
+  cd "$FIX_GIT3"
+  git add .planning/ROADMAP.md
+  git -c user.email=t@t -c user.name=t commit -qm init
+  git checkout -q --detach HEAD
+)
+( cd "$FIX_GIT3" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute bash "$SCRIPT" 10 >/dev/null 2>&1 )
+GB3="$(git_before_of "$FIX_GIT3")"
+if echo "$GB3" | grep -qE '^[0-9a-f]{40}$'; then
+  pass "Git unborn branch fix verified (case 3: detached HEAD → direct SHA)"
+else
+  fail "Git case 3: got '$GB3', expected detached HEAD SHA"
+fi
+
+# Case 4 (No git repo): → exact no-git
+FIX_GIT4="$TMPDIR_FIXTURES/fix-git4"
+mkdir -p "$FIX_GIT4/.planning/phases/10-fixture"
+cat > "$FIX_GIT4/.planning/ROADMAP.md" <<'EOF'
+# Git Edge Roadmap 4
+
+### Phase 10: Git Edge Phase 4
+Text.
+EOF
+( cd "$FIX_GIT4" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute bash "$SCRIPT" 10 >/dev/null 2>&1 )
+GB4="$(git_before_of "$FIX_GIT4")"
+if [[ "$GB4" == "no-git" ]]; then
+  pass "Git unborn branch fix verified (case 4: no git repo → exact no-git)"
+else
+  fail "Git case 4: got '$GB4', expected exactly no-git"
+fi
+
 # --- (6) soft idle timeout (plan 08-02 Task 2) ---
 # config validation: DISPATCH_IDLE_TIMEOUT non-integer / negative rejected with HINT
 OUT_IDLE_BAD="$(env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_IDLE_TIMEOUT=abc bash "$SCRIPT" 1 2>&1 || true)"

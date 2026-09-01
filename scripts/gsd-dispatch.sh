@@ -387,7 +387,14 @@ extract_session_id() {  # arg: debug_log 路徑 → stdout ses_... 或 ""
 
 write_manifest_start() {
   local git_before
-  git_before="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
+  # 只在 git 成功時取 stdout:unborn branch 時 git rev-parse HEAD 會把 "HEAD\n"
+  # 寫到 stdout 再 exit 128,若用 `cmd || echo no-git` 會產生 "HEAD\nno-git"
+  # 垃圾值(Phase 10-01 Task 4)。
+  if git_before="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null)"; then
+    git_before="$(printf '%s' "$git_before")"
+  else
+    git_before="no-git"
+  fi
   if ! TARGET_DIR="$TARGET_DIR" PHASE="$PHASE" LOG_TS="$LOG_TS" MODE="$MODE" MODEL="$MODEL" \
        VARIANT="${VARIANT:-}" LOG_FILE="$LOG_FILE" DEBUG_LOG_FILE="$DEBUG_LOG_FILE" \
        GIT_BEFORE="$git_before" TIMEOUT_HARD="3600" TIMEOUT_IDLE="$DISPATCH_IDLE_TIMEOUT" \
@@ -426,7 +433,12 @@ os.rename(tmp, mp)
 write_manifest_end() {
   local mpath="${1:-$MANIFEST_PATH}" session_id git_after idle_fired
   session_id="$(extract_session_id "$DEBUG_LOG_FILE")"
-  git_after="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
+  # 同上(Phase 10-01 Task 4):unborn branch 不能產生 "HEAD\nno-git" 垃圾值
+  if git_after="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null)"; then
+    git_after="$(printf '%s' "$git_after")"
+  else
+    git_after="no-git"
+  fi
   idle_fired="false"; [[ $DISPATCH_RC -eq 125 ]] && idle_fired="true"
   if ! MANIFEST_PATH="$mpath" EXIT_CODE="$DISPATCH_RC" SESSION_ID="$session_id" \
        GIT_AFTER="$git_after" SUMMARY_MD="${SUMMARY:-}" IDLE_FIRED="$idle_fired" python3 -c '
@@ -522,7 +534,12 @@ mkdir -p "$LOG_DIR"
 write_manifest_start
 
 # ---- 派工前快照(供軍師事後比對) ----
-GIT_BEFORE="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null || echo 'no-git')"
+# 同上(Phase 10-01 Task 4):unborn branch 時避免 "HEAD\nno-git" 垃圾值
+if GIT_BEFORE="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null)"; then
+  GIT_BEFORE="$(printf '%s' "$GIT_BEFORE")"
+else
+  GIT_BEFORE="no-git"
+fi
 
 echo "════════════════════════════════════════════════════════"
 echo "  軍師士兵派工 — Phase ${PHASE}"
