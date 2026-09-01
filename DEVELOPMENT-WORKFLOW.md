@@ -699,3 +699,103 @@ bash install.sh
 ✅ 保存派工鏈的完整輸出以便查証  
 ❌ 不要在派工鏈層面設置重試邏輯（用 `RETRY=true` 環境變數代替）  
 ❌ 不要修改派工鏈腳本本身（改用 source repo）
+
+---
+
+## 派工審計日誌工作流
+
+自 Phase 9 起，每次派工（`gsd-dispatch`）都會在目標專案的 `.planning/soldier-logs/` 寫入一份 `phase-<PHASE>-<LOG_TS>-manifest.json`（中央審計 manifest），由 `gsd-dispatch-finalize` 讀取並彙整成結構化 event YAML。Phase 10 強化這個流程的容錯、列出待驗證派工的工具、與多派工場景的驗證。
+
+### 本地派工 → finalize → YAML 流程
+
+```
+gsd-dispatch 3                     # 派工:寫入 manifest(start 段)+ soldier log + debug log
+  ↓
+士兵執行完成                       # manifest 補上 end 段(exit_code / session id / git_after)
+  ↓
+gsd-dispatch-finalize              # 讀未 finalize 的 manifest → 產出 event YAML
+  ↓
+.planning/dispatch-logs/phase-3-<LOG_TS>.yaml   # 並把 manifest 標記 finalized:true
+```
+
+```bash
+# 完整流程(預設目錄解析:TARGET_DIR > RUNTIME_DIR > git 根目錄 > pwd)
+gsd-dispatch 3
+gsd-dispatch-finalize                              # 依賴目錄解析,也可 --project 指定
+gsd-dispatch-finalize --project /path/to/project --dry-run   # 只印 YAML,零副作用
+gsd-dispatch-finalize --status failed              # 覆寫 auto 推斷的 final_status
+```
+
+### 列出待驗證派工（mode_pending）
+
+`gsd-dispatch-debug mode_pending` 掃描 `.planning/soldier-logs/*-manifest.json`，只列出 `finalized: false` 的派工：
+
+```bash
+# 在專案內執行(自動解析到該專案的 git 根目錄)
+gsd-dispatch-debug mode_pending
+# dispatch_id | started | status | git_before
+# 9-20260827-010136-1001 | 2026-08-27T01:01:36Z | in_progress | aaa111
+
+# 跨專案(指定被派工專案)
+TARGET_DIR=/path/to/project gsd-dispatch-debug mode_pending
+
+# JSON 輸出(可被後續指令消費)
+gsd-dispatch-debug mode_pending --json | jq '.[] | .dispatch_id'
+```
+
+### 常見問題排查
+
+#### Manifest 缺失(finalize 報錯)
+
+若 manifest 被誤刪或從未產生,`gsd-dispatch-finalize` 會回傳友好錯誤並提示：
+
+```
+✗ 沒有找到未 finalize 的 manifest: <log_dir> Tip: run 'gsd-dispatch-debug mode_pending' to see pending dispatches.
+```
+
+排查：
+```bash
+# 1. 看有哪些待 finalize 的派工
+gsd-dispatch-debug mode_pending
+# 2. 如果完全沒有,表示該專案尚未派工,或 manifest 被外部刪除
+```
+
+#### Session ID 提取失敗
+
+`extract_session_id` 有三層 fallback：debug log 的 `message=created id=ses_...` → `session.id=ses_...` → `$OPENCODE_SESSION_ID` 環境變數。全部失敗時回傳 `ses_unknown-<timestamp>` sentinel，manifest 仍可追蹤：
+
+```bash
+OPENCODE_SESSION_ID=ses_manual gsd-dispatch 3   # 環境變數當 session id fallback
+```
+
+#### Unborn branch 的 git 版本記錄
+
+在沒有 commit 的 repo（unborn branch）派工時,`git rev-parse HEAD` 會失敗。manifest 的 `git_before` / `git_after` 會精確記錄為 `no-git`(不會再出現 `HEAD\nno-git` 垃圾值)。Detached HEAD 與正常 branch 都會記錄實際 SHA。
+
+### Cross-project 調用（wrapper）
+
+`install.sh` 會安裝 `gsd-dispatch-finalize` 全局命令(預設 `$HOME/.local/bin`),跨專案可直接調用：
+
+```bash
+cd /path/to/another-project
+gsd-dispatch-finalize --dry-run          # 解析到目前專案
+TARGET_DIR=/path/to/another-project gsd-dispatch-finalize
+gsd-dispatch-finalize --project /path/to/another-project --status success
+```
+
+### Baseline 持久化模式（gsd-core 反模式 #1478 的正確實踐）
+
+當測試數量的「成功標準」是相對比較時(例如「比前一階段多 N 條 assertion」),不要在文件裡硬編絕對數字——baseline 必須在執行時量測並持久化,否則文件會隨時間失真：
+
+```bash
+# 量測並持久化 baseline(數 PASS 行,涵蓋 ✅ 前綴與常規格式)
+BASELINE=$(for f in tests/test-*.sh; do bash "$f" 2>&1; done | grep -c 'PASS:')
+echo "$BASELINE" > /tmp/gsd-baseline-phase10-$(date +%s).txt
+
+# 最終驗證:從保存的 baseline 讀取,證明只增加了 net-new
+BASELINE_SAVED=$(cat /tmp/gsd-baseline-phase10-*.txt | tail -1)
+TOTAL=$(for f in tests/test-*.sh; do bash "$f" 2>&1; done | grep -c 'PASS:')
+[[ "$TOTAL" -ge $((BASELINE_SAVED + 3)) ]] && echo "net-new assertions 符合"
+```
+
+計數命令在量測與驗證兩端必須完全相同(避免漂移)。

@@ -50,7 +50,7 @@ gsd-config verify
 
 ### What Gets Installed
 
-- Global commands in `~/.local/bin/`
+- Global commands in `~/.local/bin/` (`gsd-dispatch`, `gsd-test`, `gsd-addon-config`, `gsd-dispatch-debug`, `gsd-dispatch-finalize`)
 - Framework in `~/.claude/gsd-addon/`
 - Configuration system with auto-discovery
 
@@ -234,6 +234,31 @@ gsd-dispatch <phase> <env>           # Run phase in environment
 Routes to:
 - OpenCode (default) — for execution tasks
 - Claude — for analysis/planning tasks
+
+### gsd-dispatch-debug
+
+Diagnose the dispatch system (installation, environment, logs, cross-project).
+
+```bash
+gsd-dispatch-debug status         # dispatch process + latest status
+gsd-dispatch-debug check-env      # environment / PATH checks
+gsd-dispatch-debug logs           # inspect latest soldier logs
+gsd-dispatch-debug cross-project 3   # cross-project pre-flight checks
+gsd-dispatch-debug mode_pending   # list unfinalized dispatches (--json for machine output)
+```
+
+### gsd-dispatch-finalize
+
+Turn a dispatch's manifest into a structured event YAML under `.planning/dispatch-logs/`.
+
+```bash
+gsd-dispatch-finalize                       # finalize the newest unfinalized dispatch
+gsd-dispatch-finalize --project /path       # target a specific project
+gsd-dispatch-finalize --dry-run             # print YAML only, no writes
+gsd-dispatch-finalize --status failed       # override inferred final_status
+```
+
+Cross-project install note: `bash install.sh` installs the `gsd-dispatch-finalize` command into `~/.local/bin/`, so it works from any project.
 
 ### gsd-config
 
