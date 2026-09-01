@@ -2,7 +2,7 @@
 # gsd-dispatch-debug.sh — GSD Dispatch 診斷工具
 #
 # 用法：gsd-dispatch-debug.sh [mode] [options]
-# 模式：status | install | retry | logs | check-env | diagnose
+# 模式：status | install | retry | logs | check-env | cross-project | mode_pending | diagnose
 #
 # 功能：診斷派工系統的狀態、環境、故障
 # 特性：彩色輸出、自動建議修復、支持多模式組合
@@ -361,6 +361,79 @@ mode_cross_project() {
 }
 
 # ─────────────────────────────────────────────────────────────
+# 模式：mode_pending — 列出所有未 finalize 的派工
+# ─────────────────────────────────────────────────────────────
+
+mode_pending() {
+  local td resolved_root json_out=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --json) json_out=1 ;;
+      *) echo "✗ 未知參數: $arg (mode_pending 只支援 --json)" >&2; return 1 ;;
+    esac
+  done
+
+  # 與 finalize.sh 一致的目錄解析順位:TARGET_DIR > RUNTIME_DIR > git 根目錄 > pwd
+  resolved_root="${RUNTIME_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+  td="${TARGET_DIR:-$resolved_root}"
+  local log_dir="${td}/.planning/soldier-logs"
+
+  if [[ ! -d "$log_dir" ]]; then
+    if [[ $json_out -eq 1 ]]; then
+      printf '[]\n'
+    else
+      echo -e "${YELLOW}⚠ 沒有 soldier-logs 目錄: $log_dir${RESET}"
+      echo "   (首次派工時會自動建立;跨專案派工請設 TARGET_DIR 指到被派工專案)"
+    fi
+    return 0
+  fi
+
+  # 以 python3 讀 manifest + 篩選 finalized:false(避免手刻 bash JSON 引號問題)
+  if [[ $json_out -eq 1 ]]; then
+    LOG_DIR_P="$log_dir" python3 - <<'PY'
+import glob, json, os
+log_dir = os.environ["LOG_DIR_P"]
+rows = []
+for p in sorted(glob.glob(os.path.join(log_dir, "phase-*-manifest.json")), reverse=True):
+    try:
+        with open(p) as f:
+            m = json.load(f)
+    except Exception:
+        continue
+    if not m.get("finalized", False):
+        rows.append({
+            "dispatch_id": m.get("dispatch_id", ""),
+            "timestamp_start": m.get("timestamp_start", ""),
+            "status": m.get("status", ""),
+            "git_before": m.get("git_before", ""),
+        })
+print(json.dumps(rows, indent=2))
+PY
+  else
+    LOG_DIR_P="$log_dir" python3 - <<'PY'
+import glob, json, os
+log_dir = os.environ["LOG_DIR_P"]
+rows = []
+for p in sorted(glob.glob(os.path.join(log_dir, "phase-*-manifest.json")), reverse=True):
+    try:
+        with open(p) as f:
+            m = json.load(f)
+    except Exception:
+        continue
+    if not m.get("finalized", False):
+        rows.append((m.get("dispatch_id", ""), m.get("timestamp_start", ""),
+                     m.get("status", ""), m.get("git_before", "")))
+if rows:
+    print("dispatch_id | started | status | git_before")
+    for r in rows:
+        print("%s | %s | %s | %s" % r)
+else:
+    print("(無待 finalize 的派工)")
+PY
+  fi
+}
+
+# ─────────────────────────────────────────────────────────────
 # 模式：diagnose — 全面診斷
 # ─────────────────────────────────────────────────────────────
 
@@ -425,6 +498,9 @@ case "$MODE" in
   cross-project)
     mode_cross_project "${2:-}"
     ;;
+  mode_pending)
+    mode_pending "${@:2}"
+    ;;
   diagnose)
     mode_diagnose
     ;;
@@ -440,6 +516,7 @@ case "$MODE" in
     echo "  logs          — 查看最新 log"
     echo "  check-env     — 環境變數和 PATH 檢查"
     echo "  cross-project — 跨專案派工診斷檢查（可指定 phase）"
+    echo "  mode_pending  — 列出未 finalize 的派工（支援 --json）"
     echo "  diagnose      — 全面診斷（預設）"
     echo ""
     echo "例子："
