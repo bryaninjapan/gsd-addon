@@ -335,11 +335,15 @@ cat > "$STUB_BIN/opencode" <<EOF
 echo "STUB_STDOUT_MARKER dispatch-complete"
 echo "STUB_STDERR_MARKER debug-stream" >&2
 # Emit session line to debug log (for extract_session_id testing)
-if [[ -n "\${STUB_SESSION_LINE:-}" ]]; then
-  echo "\$STUB_SESSION_LINE" >&2
-else
-  # Default: emit opencode-style session line
-  echo "message=created id=ses_$(date +%s%N)" >&2
+# STUB_NO_SESSION=1 suppresses the session line so the env fallback path
+# (OPENCODE_SESSION_ID) is actually exercised instead of the log regex.
+if [[ "\${STUB_NO_SESSION:-}" != "1" ]]; then
+  if [[ -n "\${STUB_SESSION_LINE:-}" ]]; then
+    echo "\$STUB_SESSION_LINE" >&2
+  else
+    # Default: emit opencode-style session line
+    echo "message=created id=ses_$(date +%s%N)" >&2
+  fi
 fi
 if [[ -n "\${STUB_ARGS_OUT:-}" ]]; then
   printf '%s\n' "\$@" > "\$STUB_ARGS_OUT"
@@ -476,6 +480,38 @@ if [[ $RC_FIN -eq 0 ]] && printf '%s\n' "$OUT_FIN" | grep -q "id: $MAN_ID"; then
   pass "chained dispatch→finalize: YAML dispatch.id == manifest dispatch_id ($MAN_ID)"
 else
   fail "chained finalize: rc=$RC_FIN out=$OUT_FIN"
+fi
+
+# --- (5d) Phase 10 Task 2: session id extraction fallback (log primary > session.id > env) ---
+# Case 1 (Normal): STUB_SESSION_LINE=message=created id=ses_normal → primary regex wins
+( cd "$FIX_MAN" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute STUB_SESSION_LINE="message=created id=ses_normal" bash "$SCRIPT" 9 >/dev/null 2>&1 )
+MANIFEST_C1="$(ls "$FIX_MAN"/.planning/soldier-logs/phase-9-*-manifest.json 2>/dev/null | sort | tail -1)"
+SID_C1="$(python3 -c "import json; print(json.load(open('$MANIFEST_C1')).get('opencode_session_id',''))" 2>/dev/null)"
+if [[ "$SID_C1" == "ses_normal" ]]; then
+  pass "Session ID extraction verified (Case 1: log primary message=created regex)"
+else
+  fail "Session ID Case 1: got '$SID_C1', expected ses_normal"
+fi
+
+# Case 2 (Fallback): STUB_SESSION_LINE=session.id=ses_fallback → session.id regex wins
+( cd "$FIX_MAN" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute STUB_SESSION_LINE="session.id=ses_fallback" bash "$SCRIPT" 9 >/dev/null 2>&1 )
+MANIFEST_C2="$(ls "$FIX_MAN"/.planning/soldier-logs/phase-9-*-manifest.json 2>/dev/null | sort | tail -1)"
+SID_C2="$(python3 -c "import json; print(json.load(open('$MANIFEST_C2')).get('opencode_session_id',''))" 2>/dev/null)"
+if [[ "$SID_C2" == "ses_fallback" ]]; then
+  pass "Session ID extraction verified (Case 2: log session.id regex)"
+else
+  fail "Session ID Case 2: got '$SID_C2', expected ses_fallback"
+fi
+
+# Case 3 (Env): STUB_NO_SESSION=1 + OPENCODE_SESSION_ID=ses_env → env fallback wins
+# (debug log has no session line at all, so extract_session_id falls to the env)
+( cd "$FIX_MAN" && env -u RUNTIME_DIR -u TARGET_DIR PATH="$STUB_BIN:$PATH" MODE=execute STUB_NO_SESSION=1 OPENCODE_SESSION_ID=ses_env bash "$SCRIPT" 9 >/dev/null 2>&1 )
+MANIFEST_C3="$(ls "$FIX_MAN"/.planning/soldier-logs/phase-9-*-manifest.json 2>/dev/null | sort | tail -1)"
+SID_C3="$(python3 -c "import json; print(json.load(open('$MANIFEST_C3')).get('opencode_session_id',''))" 2>/dev/null)"
+if [[ "$SID_C3" == "ses_env" ]]; then
+  pass "Session ID extraction verified (Case 3: env fallback OPENCODE_SESSION_ID)"
+else
+  fail "Session ID Case 3: got '$SID_C3', expected ses_env"
 fi
 
 # --- (6) soft idle timeout (plan 08-02 Task 2) ---
