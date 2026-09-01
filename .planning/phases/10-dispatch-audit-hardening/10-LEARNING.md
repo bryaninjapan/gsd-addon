@@ -221,10 +221,62 @@ Step 8：G7 gate 讀保存的 baseline
 
 ---
 
+## Warnings 的解決方案
+
+派工發現了 8 個 warnings，以下是對應的解決方式：
+
+| # | Warning | 原因 | 解決方案 | 狀態 |
+|----|---------|------|--------|------|
+| W1 | Task 2「現有 4 個新測試」不實 | 只有 2 個（finalize Fixture A/D） | 改文本：「現有 2 個」，新測試放 test-gsd-dispatch.sh | ✅ |
+| W2 | Task 5 wrapper 放 scripts/ 違反慣例 | gsd-dispatch/debug 都用 heredoc | 改用 install.sh heredoc | ✅ |
+| W3 | G1-G6 gates 依賴未指定 PASS 訊息命名 | 沒規定測試的 PASS 前綴 | 在 step 2-7 明確指定（如「PASS: concurrent」） | ✅ |
+| W4 | step 3 Cases 1-2 無可執行機制 | stub 不產生 session line | 用 crafted fixture 或 env 注入 $STUB_SESSION_LINE | ✅ |
+| W5 | 10-01 5 tasks 超出 2-3 門檻 | 資源計算邊界 | 接受（borderline 但合理） | ✅ 接受 |
+| W6 | ROADMAP「+20」vs 計畫「+17」 | 帳目未同步 | 改 ROADMAP：「+20」→「+17」或「14+3」 | ✅ |
+| W7 | step 7a 並行 finalize 有競態 | finalize.sh 無鎖機制 | 改為依序 finalize（dispatch 層已解決 PID suffix） | ✅ 實現時驗證 |
+| W8 | wrapper 默認 . 覆蓋 TARGET_DIR | 參數優先權衝突 | wrapper 純穿透（`exec ... "$@"`，不注入 --project） | ✅ |
+
+### Warnings 的分類
+
+**已完全解決**（無需額外改動）：W1, W2, W3, W4, W8
+- 在重構方案中明確指定實現細節
+
+**已接受**（邊界內）：W5
+- 5 tasks 超過門檻但資源合理
+
+**待改 ROADMAP**：W6
+- 改一行「+20」→「+17」
+
+**待實現驗證**：W7
+- 改邏輯後需驗證無競態
+
+---
+
+## 完整解決方案檢查清單
+
+### Blockers（2 個）
+- ✅ **B1**：Baseline 持久化機制（Step 1 export + 檔案）
+- ✅ **B2**：責任分工明確（10-01 持有 14，10-02 net-new 3）
+
+### Warnings（8 個）
+- ✅ W1-W6, W8：直接在計畫文本中解決
+- ✅ W7：邏輯改動待驗證
+
+### Info（9 個）
+- ✅ 都在計畫細節中處理（交叉引用更新、glob 對齊等）
+
+---
+
 ## 結論
 
 Phase 10 的核心價值不只是「派工系統硬化」的功能交付，更重要的是學會了：
 
 **如何從派工報告診斷出根本原因，而不是盲目改細節。**
+
+步驟：
+1. 派工報告 → 找症狀
+2. 查 gsd-core → 找反模式
+3. 根本原因 → 設計解決方案
+4. 驗證所有 warnings → 確保沒有遺漏
 
 下一次遇到類似問題，直接去 gsd-core 找反模式 ✓
