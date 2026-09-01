@@ -358,7 +358,9 @@ Plans:
 
 **時間**: 2026-08-28 ~ 2026-08-31（3-4 天）
 
-**Plans:** 1 plan（10-01-PLAN.md — Wave 2-4）
+**Plans:** 2 plans
+- Plan 10-01: Core Implementations (Wave 2-3) — Tasks 1-5: manifest/session-id/mode_pending/git-fix/wrapper
+- Plan 10-02: Complete Test Coverage (Wave 4) — Task 6: +20 assertions, multi-project E2E
 
 ### 10. 範圍
 
