@@ -605,6 +605,37 @@ else
   fail "Git case 4: got '$GB4', expected exactly no-git"
 fi
 
+# --- (5f) Phase 10 Task 5: gsd-dispatch-finalize global wrapper (install integration) ---
+# isolated BIN_DIR + GSD_ADDON_HOME so the install never touches the real PATH
+INSTALL_PREFIX="$TMPDIR_FIXTURES/install-prefix"
+INSTALL_BIN="$INSTALL_PREFIX/bin"
+mkdir -p "$INSTALL_PREFIX"
+BIN_DIR="$INSTALL_BIN" GSD_ADDON_HOME="$INSTALL_PREFIX/addon" bash "$REPO_ROOT/install.sh" >/dev/null 2>&1
+WRAP_PASS=1
+if [[ ! -x "$INSTALL_BIN/gsd-dispatch-finalize" ]]; then WRAP_PASS=0; fi
+if ! grep -q 'gsd-dispatch-finalize.sh' "$INSTALL_BIN/gsd-dispatch-finalize" 2>/dev/null; then WRAP_PASS=0; fi
+if [[ $WRAP_PASS -eq 1 ]]; then
+  pass "Wrapper install verified (gsd-dispatch-finalize installed and points at script)"
+else
+  fail "Wrapper install: $INSTALL_BIN/gsd-dispatch-finalize"
+fi
+
+# cross-project invocation from an unrelated cwd (/tmp) works via PATH
+OUT_WRAP="$(cd /tmp && PATH="$INSTALL_BIN:$PATH" gsd-dispatch-finalize --help 2>&1)"
+if [[ $? -eq 0 ]] && printf '%s\n' "$OUT_WRAP" | grep -q 'gsd-dispatch-finalize'; then
+  pass "Wrapper install verified (cross-project call from /tmp works)"
+else
+  fail "Wrapper cross-project call: $OUT_WRAP"
+fi
+
+# the isolated BIN_DIR also satisfies the debug tool's check-env command list
+OUT_CHKENV="$(PATH="$INSTALL_BIN:$PATH" BIN_DIR="$INSTALL_BIN" GSD_ADDON_HOME="$INSTALL_PREFIX/addon" bash "$REPO_ROOT/scripts/gsd-dispatch-debug.sh" check-env 2>&1)"
+if printf '%s\n' "$OUT_CHKENV" | grep -q 'gsd-dispatch-finalize 可執行'; then
+  pass "Wrapper install verified (check-env reports gsd-dispatch-finalize executable)"
+else
+  fail "Wrapper check-env: $OUT_CHKENV"
+fi
+
 # --- (6) soft idle timeout (plan 08-02 Task 2) ---
 # config validation: DISPATCH_IDLE_TIMEOUT non-integer / negative rejected with HINT
 OUT_IDLE_BAD="$(env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_IDLE_TIMEOUT=abc bash "$SCRIPT" 1 2>&1 || true)"

@@ -186,6 +186,29 @@ EOF
 chmod +x "$BIN_DIR/gsd-dispatch-debug"
 echo -e "${GREEN}✓ gsd-dispatch-debug command installed${NC}"
 
+# gsd-dispatch-finalize 命令（派工最終化工具：manifest → event YAML）
+cat > "$BIN_DIR/gsd-dispatch-finalize" << 'EOF'
+#!/bin/bash
+# Global GSD Dispatch Finalize command
+#
+# Usage: gsd-dispatch-finalize [--project <dir>] [--status auto|success|failed|interrupted] [--dry-run]
+#
+# 純穿透到 gsd-dispatch-finalize.sh;目錄解析(預設 TARGET_DIR > RUNTIME_DIR >
+# git 根目錄 > pwd)由 finalize.sh 決定,這裡不注入 --project。
+
+export GSD_ADDON_HOME="${GSD_ADDON_HOME:-$HOME/.claude/gsd-addon}"
+
+if [ ! -f "$GSD_ADDON_HOME/scripts/gsd-dispatch-finalize.sh" ]; then
+    echo "❌ gsd-dispatch-finalize.sh not found at $GSD_ADDON_HOME/scripts/" >&2
+    echo "   Please check your gsd-addon installation." >&2
+    exit 1
+fi
+
+exec "$GSD_ADDON_HOME/scripts/gsd-dispatch-finalize.sh" "$@"
+EOF
+chmod +x "$BIN_DIR/gsd-dispatch-finalize"
+echo -e "${GREEN}✓ gsd-dispatch-finalize command installed${NC}"
+
 # ==================== 更新 PATH ====================
 
 echo -e "${BLUE}📝 Updating PATH...${NC}"
@@ -241,12 +264,14 @@ echo "  gsd-test --workflow <name>           # Run test workflow"
 echo "  gsd-test --workflow <name> --env <env>  # Specify environment"
 echo "  gsd-addon-config show                # Show addon configuration"
 echo "  gsd-dispatch-debug [mode]            # Debug dispatch system"
+echo "  gsd-dispatch-finalize [--project]    # Finalize dispatch → event YAML"
 echo ""
-echo -e "${BLUE}Dispatch scripts:${NC}"
+echo -e "${BLUE}Dispatch scripts:${RESET}"
 echo "  $GSD_ADDON_HOME/scripts/gsd-dispatch.sh      # Phase dispatch (research/plan/execute)"
 echo "  $GSD_ADDON_HOME/scripts/dispatch-with-retry.sh # Retry wrapper (RETRY=true gsd-dispatch)"
 echo "  $GSD_ADDON_HOME/scripts/gsd-dispatch-chain.sh # Chain orchestrator (research→plan→check)"
 echo "  $GSD_ADDON_HOME/scripts/gsd-dispatch-debug.sh  # Dispatch diagnostics"
+echo "  $GSD_ADDON_HOME/scripts/gsd-dispatch-finalize.sh # Manifest → event YAML finalize"
 echo ""
 echo -e "${YELLOW}ℹ️  Documentation:${NC}"
 echo "  - Dispatch guide: $GSD_ADDON_HOME/dispatch/DISPATCH-COMPLETE-GUIDE.md"

@@ -114,7 +114,7 @@ mode_install() {
   # 檢查全局命令
   echo ""
   echo -e "${BOLD}全局命令：${RESET}"
-  for cmd in gsd-dispatch gsd-test gsd-addon-config; do
+  for cmd in gsd-dispatch gsd-dispatch-finalize gsd-test gsd-addon-config; do
     if command -v $cmd &> /dev/null; then
       log_success "$cmd"
     else
@@ -257,7 +257,7 @@ mode_check_env() {
   # 檢查全局命令可執行性
   echo ""
   echo -e "${BOLD}全局命令可執行性：${RESET}"
-  for cmd in gsd-dispatch gsd-test gsd-addon-config; do
+  for cmd in gsd-dispatch gsd-dispatch-finalize gsd-test gsd-addon-config; do
     if [[ -f "$BIN_DIR/$cmd" ]]; then
       if [[ -x "$BIN_DIR/$cmd" ]]; then
         log_success "$cmd 可執行"
