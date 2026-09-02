@@ -59,9 +59,12 @@ esac
 
 # ---- 委派給 python3:選 manifest、彙整、輸出 YAML、寫入 + stamp ----
 # 傳路徑/旗標走 env;python 負責 JSON/YAML 的正確引號處理(W5、Pitfall 9)。
+# 加入 flock 防護確保並發 finalize 不會競態 (Phase 10-MEDIUM: finalize race)
 PROJECT="$TARGET_DIR" LOG_DIR="$LOG_DIR" STATUS="$STATUS" DRY_RUN="$DRY_RUN" python3 - <<'PY'
 import json
 import os
+import fcntl
+import glob
 import re
 import sys
 from datetime import datetime
@@ -97,6 +100,22 @@ for path in candidates:
     if not m.get("finalized", False):
         manifest_path = path
         manifest = m
+        # Acquire flock on manifest to prevent concurrent finalize race
+        try:
+            lock_file = open(path, 'r')
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # Locked successfully; re-read to ensure no race
+            lock_file.seek(0)
+            manifest = json.load(lock_file)
+            if manifest.get("finalized", False):
+                # Another process finalized this between our check and lock; try next
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                lock_file.close()
+                continue
+            # Hold lock through the rest of finalize
+        except (IOError, OSError):
+            # Another process has the lock; try next manifest
+            continue
         break
 
 if manifest is None:
