@@ -444,6 +444,40 @@ Plans:
 
 ---
 
+## Phase TBD: Dispatch Diagnosis System
+
+**目標**: 建立派工失敗自動診斷系統
+
+**狀態**: 🔄 規劃中（編號待定，預期 Phase 12）
+
+**背景**: Phase 9-11 完成了派工執行、日誌記錄、中央審計。現在需要自動診斷派工失敗的根本原因。
+
+**現狀**: 掃描 104 個派工記錄，發現 4 個 error pattern：
+- E-OPENCODE-SERVER-ERROR（3 次）
+- E-HARD-TIMEOUT（2 次）
+- E-BASH-SYNTAX-ERROR（1 次）
+- E-ACCOUNT-FRAUD-DETECTION（1 次）
+
+**Plans**: 3 waves
+- Wave 1: 數據整理 + Pattern 庫（2-3 小時）
+- Wave 2: 工具實現（6-8 小時）
+- Wave 3: 測試 + 文檔（3-4 小時）
+
+**交付物**:
+- `.gsd-test/patterns/dispatch-errors.json`（error pattern 庫）
+- `.gsd-test/engine/log_analyzer.py` + `pattern_matcher.py`（診斷引擎）
+- `.gsd-test/workflows/dispatch-diagnose.workflow.yml`（診斷 workflow）
+- `docs/DISPATCH-DIAGNOSIS-GUIDE.md`（使用指南）
+
+**成功標準**:
+- [ ] 自動診斷準確率 ≥90%
+- [ ] 支持多項目（gsd-addon、soapwavehealing、btcethdivergence 等）
+- [ ] 覆蓋 Phase 1-11 的所有派工失敗情況
+
+**詳細規劃**: 見 [.planning/phases/XX-dispatch-diagnosis/PLAN.md](./phases/XX-dispatch-diagnosis/PLAN.md)
+
+---
+
 ## Phase 12: OpenCode/Codex Runtime Expansion
 
 **目標**: 為 OpenCode 和 Codex 添加 ScheduleWakeup 支持
