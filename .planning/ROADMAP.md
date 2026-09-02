@@ -1,9 +1,9 @@
 # GSD Addon — 路線圖
 
-**Roadmap Version**: 1.4  
-**Total Phases**: 13  
+**Roadmap Version**: 1.5  
+**Total Phases**: 17  
 **Total Milestones**: 4  
-**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11: ⏸️ Paused)
+**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11-13: 🔄 Dispatch Prompts Alignment | Phase 14: ⏸️ Paused)
 
 ---
 
@@ -402,7 +402,72 @@ Plans:
 
 ---
 
-## Phase 11: Dispatch Audit System — Central Repo
+## Phase 11: Dispatch Prompts Alignment — Phase 2 (High-Impact)
+
+**目標**: 對齐 gsd-addon 派工 prompts 與 gsd-core 標準（優先級最高的改動）
+
+**背景**: ADR-0002 識別出 prompts 格式、frontmatter、配置傳遞與 gsd-core 不對齐，導致 Phase 11+ 派工輸出無法被 gsd-core 工作流消費。此 Phase 優先改動最高影響項目。
+
+**狀態**: 📋 等待 gsd-dispatch MODE=plan 規劃
+
+**時間**: 2026-09-03 ~ 2026-09-10（5 天）
+
+**改動清單**:
+- prompts/check.md — 加 YAML frontmatter、revision-loop 引用、思維模型參考
+- prompts/code-review.md — 加 frontmatter、depth 配置傳遞、thinking-models 參考
+- prompts/execute.md — SUMMARY.md 格式規範、thinking-models-execution 參考
+- gsd-dispatch.sh — 傳遞正確配置塊給 agents
+
+**成功標準**:
+- [ ] 所有 prompts 有 YAML frontmatter
+- [ ] gsd-dispatch 正確傳遞配置
+- [ ] Phase 12 派工輸出與 gsd-core 相容
+
+---
+
+## Phase 12: Dispatch Prompts Alignment — Phase 3 (New Prompts)
+
+**目標**: 創建 code-fixer 和 verify prompts（新建）
+
+**背景**: gsd-addon 當前缺少 code-fixer（修復 code-review 發現的問題）和 verify（驗證 phase 目標達成）的 prompts。此 Phase 基於 gsd-core 的 code-review-fix 和 verify-work 工作流創建。
+
+**狀態**: 📋 等待 Phase 11 完成
+
+**時間**: 2026-09-10 ~ 2026-09-17（5 天）
+
+**新建清單**:
+- prompts/code-fixer.md — 基於 gsd-core/workflows/code-review-fix.md
+- prompts/verify.md — 基於 gsd-core/workflows/verify-work.md，含 verification-patterns、overrides、命令解析
+
+**成功標準**:
+- [ ] code-fixer prompt 能正確修復 review issues
+- [ ] verify prompt 能驗證 success criteria
+
+---
+
+## Phase 13: Dispatch Prompts Alignment — Phase 4 (Polish)
+
+**目標**: 對齐剩餘 prompts（可選，後續迭代）
+
+**背景**: 完成 Phase 2-3 高影響改動後，此 Phase 對齐剩餘 prompts（plan, revise, research, pattern-map），並優化整體派工流程。
+
+**狀態**: 📋 規劃中（可選）
+
+**時間**: 2026-09-17 ~ 2026-09-24（5 天）
+
+**改動清單**:
+- prompts/plan.md — revision-loop 認知
+- prompts/revise.md — planner-revision.md 參考
+- prompts/research.md — thinking-models-research
+- prompts/pattern-map.md — pattern-mapper 對齐
+
+**成功標準**:
+- [ ] 所有 prompts 與 gsd-core 對齐
+- [ ] revision-loop 框架完整實裝
+
+---
+
+## Phase 14: Dispatch Audit System — Central Repo
 
 **目標**: 中央 repo 運作、多項目聚合、實戰驗證
 
@@ -448,11 +513,11 @@ Plans:
 
 ---
 
-## Phase TBD: Dispatch Diagnosis System
+## Phase 15: Dispatch Diagnosis System
 
 **目標**: 建立派工失敗自動診斷系統
 
-**狀態**: 🔄 規劃中（編號待定，預期 Phase 12）
+**狀態**: 🔄 規劃中（預期 2026-09-24 開始）
 
 **背景**: Phase 9-11 完成了派工執行、日誌記錄、中央審計。現在需要自動診斷派工失敗的根本原因。
 
@@ -482,11 +547,11 @@ Plans:
 
 ---
 
-## Phase 12: OpenCode/Codex Runtime Expansion
+## Phase 16: OpenCode/Codex Runtime Expansion
 
 **目標**: 為 OpenCode 和 Codex 添加 ScheduleWakeup 支持
 
-**時間**: 2026-09-30 ~ 2026-10-31（1 個月）
+**時間**: 2026-10-05 ~ 2026-11-05（1 個月）
 
 ### 任務清單
 
@@ -510,11 +575,11 @@ Plans:
 
 ---
 
-## Phase 13: Hermes 工作流集成
+## Phase 17: Hermes 工作流集成
 
 **目標**: 集成 Hermes 分佈式工作流引擎
 
-**時間**: 2026-10-31 ~ 2026-11-30（1 個月）
+**時間**: 2026-11-05 ~ 2026-12-05（1 個月）
 
 ### 任務清單
 
@@ -615,6 +680,29 @@ Phase 13 (Hermes 集成) ⏳ (start 2026-10-31)
 | 13（Hermes） | 48h | 12h | 24h | 84h |
 
 **總體估算**: ~201.5 小時 ≈ 5 週 (全職)
+
+---
+
+## 決策記錄 (Architecture Decision Records)
+
+### ADR-0001: Dispatch System v2 — Versioning & State Tracking
+- **檔案**: `.planning/adr/0001-dispatch-versioning-and-state-tracking.md`
+- **狀態**: Proposed
+- **焦點**: 版本管理 (PLAN-CHECK-01/02/03)、state tracking (_phase-state.json)、auto-iteration
+- **涉及 Phases**: 11-13 (規劃中)
+
+### ADR-0002: Dispatch Prompts — Alignment with gsd-core Standards
+- **檔案**: `.planning/adr/0002-prompt-alignment-with-gsd-core.md`
+- **狀態**: Proposed
+- **焦點**: 4-phase prompt 對齐（Phase 11-13 + Polish）
+- **涉及 Phases**: 11-13 (執行中)
+
+### ADR-0003: Dispatch MODE Explicit Requirement (Safety Gate) ⭐ **NEW**
+- **檔案**: `.planning/adr/0003-dispatch-mode-explicit-requirement.md`
+- **狀態**: ✅ Accepted (TDD verified: 58/58 tests PASS)
+- **焦點**: 強制 MODE 明確指定，防止無聲派工失敗
+- **實裝**: gsd-dispatch.sh 改動：拒絕 MODE=unset on actual dispatch（DRY-RUN 仍允許默認）
+- **涉及 Phases**: 11+ (立即生效)
 
 ---
 

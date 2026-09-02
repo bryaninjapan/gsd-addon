@@ -146,12 +146,51 @@ for key in TARGET_DIR LOG_DIR PHASE MODE PHASE_SECTION_LINES IDLE_TIMEOUT; do
   fi
 done
 
+# --- MODE 強制指定（實際派工時）測試 ---
+# TEST 1: DRY-RUN 時無 MODE 允許（默認 execute）
+OUT_DRY_NO_MODE="$(run_dry "$FIX_H3" 1)"
+RC_DRY_NO_MODE=$?
+if [[ $RC_DRY_NO_MODE -eq 0 ]] && printf '%s\n' "$OUT_DRY_NO_MODE" | grep -q 'DRY_RUN: MODE=execute'; then
+  pass "DRY-RUN 無 MODE: 允許，默認 execute"
+else
+  fail "DRY-RUN 無 MODE: rc=$RC_DRY_NO_MODE; 應該使用默認 MODE; output=$OUT_DRY_NO_MODE"
+fi
+
+# TEST 2 (GREEN): 實際派工時無 MODE 必須拒絕
+OUT_NO_MODE="$(cd "$FIX_H3" && env -u MODE -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" 1 2>&1)"
+RC_NO_MODE=$?
+if [[ $RC_NO_MODE -ne 0 ]] \
+   && printf '%s\n' "$OUT_NO_MODE" | grep -q 'MODE 環境變數未設置'; then
+  pass "實際派工無 MODE: 拒絕執行，提示 MODE 必須設置"
+else
+  fail "實際派工無 MODE: rc=$RC_NO_MODE; 應該拒絕; output=$OUT_NO_MODE"
+fi
+
+# TEST 3: 指定 MODE 時應該通過驗證
+OUT_WITH_MODE="$(run_dry "$FIX_H3" 1 MODE=plan)"
+RC_WITH_MODE=$?
+if [[ $RC_WITH_MODE -eq 0 ]] && printf '%s\n' "$OUT_WITH_MODE" | grep -q '^DRY_RUN: MODE=plan'; then
+  pass "MODE=plan: 通過 MODE 驗證，進入 DRY_RUN"
+else
+  fail "MODE=plan: rc=$RC_WITH_MODE; 應該通過驗證; output=$OUT_WITH_MODE"
+fi
+
+# TEST 4: 無效的 MODE 也應該拒絕
+OUT_BAD_MODE="$(cd "$FIX_H3" && env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" 1 MODE=invalid 2>&1)"
+RC_BAD_MODE=$?
+if [[ $RC_BAD_MODE -ne 0 ]]; then
+  pass "MODE=invalid: 拒絕無效 MODE"
+else
+  fail "MODE=invalid: rc=$RC_BAD_MODE; 應該拒絕無效 MODE; output=$OUT_BAD_MODE"
+fi
+
 # --- (2) fail-fast input rejection (plan 07-01 Task 2) ---
 assert_fail_with_hint() {
   # usage: assert_fail_with_hint <label> <args...> <optional_env_pairs...>
   local label="$1"; shift
   local out rc
-  out="$(env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" "$@" 2>&1)"
+  # 指定 MODE 以跳過派工的強制檢查（這些測試檢查標誌，不是派工）
+  out="$(env -u RUNTIME_DIR -u TARGET_DIR MODE=execute bash "$SCRIPT" "$@" 2>&1)"
   rc=$?
   if [[ $rc -eq 0 ]]; then
     fail "$label: expected non-zero exit, got 0"
@@ -169,7 +208,7 @@ assert_fail_with_hint "--plan flag" --plan x
 assert_fail_with_hint "--target flag" --target opencode
 
 # non-numeric phase: must mention numeric format with examples 3 and 6.2
-OUT_BADPHASE="$(env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" abc 2>&1)"
+OUT_BADPHASE="$(env -u RUNTIME_DIR -u TARGET_DIR MODE=execute bash "$SCRIPT" abc 2>&1)"
 RC_BADPHASE=$?
 if [[ $RC_BADPHASE -ne 0 ]] \
    && printf '%s\n' "$OUT_BADPHASE" | grep -q '3、6.2' \
@@ -190,7 +229,7 @@ fi
 
 # --help / -h still exit 0 (ordering guard)
 for flag in --help -h; do
-  out_help="$(env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" "$flag" 2>&1)"
+  out_help="$(env -u RUNTIME_DIR -u TARGET_DIR MODE=execute bash "$SCRIPT" "$flag" 2>&1)"
   rc_help=$?
   if [[ $rc_help -eq 0 ]] && printf '%s\n' "$out_help" | grep -q '用法'; then
     pass "$flag still exits 0 and prints usage"
@@ -201,7 +240,7 @@ done
 
 # --- (3) cross-project pre-flight (plan 07-01 Task 3) ---
 # missing ROADMAP: git repo but not a GSD project → exit 1 + HINT
-OUT_NOGSD="$(cd "$FIX_NOGSD" && env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" 1 2>&1)"
+OUT_NOGSD="$(cd "$FIX_NOGSD" && env -u RUNTIME_DIR -u TARGET_DIR MODE=execute bash "$SCRIPT" 1 2>&1)"
 RC_NOGSD=$?
 if [[ $RC_NOGSD -ne 0 ]] && printf '%s\n' "$OUT_NOGSD" | grep -q '^HINT:' \
    && printf '%s\n' "$OUT_NOGSD" | grep -q 'ROADMAP.md'; then
@@ -222,7 +261,7 @@ fi
 
 # non-GSD plain directory (no git, no ROADMAP) → rejected instead of silently dispatching
 mkdir -p "$TMPDIR_FIXTURES/plain-dir"
-OUT_MISSING="$(cd "$TMPDIR_FIXTURES/plain-dir" && env -u RUNTIME_DIR -u TARGET_DIR bash "$SCRIPT" 1 2>&1)"
+OUT_MISSING="$(cd "$TMPDIR_FIXTURES/plain-dir" && env -u RUNTIME_DIR -u TARGET_DIR MODE=execute bash "$SCRIPT" 1 2>&1)"
 RC_MISSING=$?
 if [[ $RC_MISSING -ne 0 ]] && printf '%s\n' "$OUT_MISSING" | grep -q 'ROADMAP.md'; then
   pass "non-GSD plain directory (no git, no ROADMAP) rejected"

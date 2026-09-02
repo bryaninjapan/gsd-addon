@@ -6,18 +6,20 @@
 # 用這個腳本把「執行」轉嫁給士兵(OpenCode + 便宜模型),
 # 軍師最後只讀 SUMMARY.md + git diff 驗收,省下大量 token。
 #
-# 用法:
-#   ./scripts/gsd-dispatch.sh <phase>                        # 預設 execute + opencode-go effort high
-#   ./scripts/gsd-dispatch.sh <phase> <model>                # 指定模型
-#   MODE=research ./scripts/gsd-dispatch.sh 8                # 切換 research mode
-#   MODE=plan ./scripts/gsd-dispatch.sh 2                    # 切換 plan mode(gsd-plan-phase)
-#   MODE=check ./scripts/gsd-dispatch.sh 2                   # 切換 check mode(gsd-plan-checker,驗證已產出的 PLAN.md)
-#   MODE=revise ./scripts/gsd-dispatch.sh 2                  # 切換 revise mode(依 PLAN-CHECK.md 修訂 PLAN.md)
-#   MODEL="opencode-go/kimi-k2.6" ./scripts/gsd-dispatch.sh 6.3
-#   VARIANT=minimal ./scripts/gsd-dispatch.sh 7              # 改成 effort minimal(便宜模式)
+# 用法（MODE 必須顯式指定，不允許默認執行）:
+#   MODE=plan ./scripts/gsd-dispatch.sh 11                   # 規劃 phase
+#   MODE=execute ./scripts/gsd-dispatch.sh 11                # 執行 PLAN.md
+#   MODE=check ./scripts/gsd-dispatch.sh 11                  # 檢查 PLAN.md 品質
+#   MODE=revise ./scripts/gsd-dispatch.sh 11                 # 修訂 PLAN.md
+#   MODE=code-review ./scripts/gsd-dispatch.sh 11            # 審查已執行的 commits
+#   MODE=verify ./scripts/gsd-dispatch.sh 11                 # 驗證 success criteria
+#   MODE=research ./scripts/gsd-dispatch.sh 8                # 研究 phase 實現方式
+#   MODE=pattern-map ./scripts/gsd-dispatch.sh 8             # 分析既有碼庫
+#   MODE=plan ./scripts/gsd-dispatch.sh 6.3 opencode/kimi-k2.6
+#   MODE=execute VARIANT=minimal ./scripts/gsd-dispatch.sh 7 # 便宜模式
 #
 # 環境變數:
-#   MODE     派工模式:research | plan | check | revise | execute | code-review | verify | pattern-map(預設 execute)
+#   MODE     派工模式:research | plan | check | revise | execute | code-review | verify | pattern-map(必須顯式指定，無默認值)
 #   MODEL    士兵模型(預設 opencode-go/deepseek-v4-flash)
 #   VARIANT  reasoning effort:high / max / minimal(預設 high)
 #   SERVER_URL  共享 server URL(設了就 attach)
@@ -196,6 +198,8 @@ OPENCODE_CONFIG_MODEL="$(read_opencode_config_model)"
 CLI_MODEL="${2:-}"
 ENV_MODEL="${MODEL:-}"
 DEFAULT_MODEL="agnes-2.5-flash"
+# MODE 初始化為空（會在後續驗證）
+MODE="${MODE:-}"
 
 if [[ -n "$CLI_MODEL" ]]; then
   MODEL="$CLI_MODEL"
@@ -214,7 +218,6 @@ case "$VARIANT" in
     exit 1
     ;;
 esac
-MODE="${MODE:-execute}"  # research | plan | execute
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # 跨專案派工:被執行 phase 的目標專案(預設=自動偵測)
 # 解析順位(與 GSD Core 一致): TARGET_DIR(env) > RUNTIME_DIR > git 根目錄 > pwd
@@ -250,6 +253,31 @@ if ! echo "$DISPATCH_IDLE_TIMEOUT" | grep -Eq '^[0-9]+$'; then
   exit 1
 fi
 
+# ---- MODE 規則:實際派工時必須顯式指定（防止誤操作） ----
+# DRY-RUN 模式(測試): MODE 可選，默認 execute
+# 實際派工: MODE 必須顯式指定
+DISPATCH_DRY_RUN="${DISPATCH_DRY_RUN:-}"
+if [[ -z "$DISPATCH_DRY_RUN" ]] && [[ -z "$MODE" ]]; then
+  echo "✗ FAIL: MODE 環境變數未設置（必須顯式指定）"
+  echo ""
+  echo "可用的 MODE："
+  echo "  MODE=research      — 研究 phase 實現方式"
+  echo "  MODE=plan          — 規劃 phase（生成 PLAN.md）"
+  echo "  MODE=check         — 檢查 PLAN.md 品質（生成 PLAN-CHECK.md）"
+  echo "  MODE=revise        — 修訂 PLAN.md（基於 PLAN-CHECK.md）"
+  echo "  MODE=execute       — 執行 PLAN.md（生成 SUMMARY.md + commits）"
+  echo "  MODE=code-review   — 審查已執行的 commits（生成 REVIEW.md）"
+  echo "  MODE=verify        — 驗證 success criteria（生成 VERIFICATION.md）"
+  echo "  MODE=pattern-map   — 分析既有碼庫（生成 PATTERNS.md）"
+  echo ""
+  echo "範例："
+  echo "  MODE=plan ./scripts/gsd-dispatch.sh 11"
+  echo "  MODE=execute ./scripts/gsd-dispatch.sh 11"
+  exit 1
+fi
+# DRY-RUN 時提供默認值
+MODE="${MODE:-execute}"
+
 # 選擇指令(GSD_COMMAND 僅供顯示/log 用,實際派工一律用 prompts/<mode>.md 範本)
 case "$MODE" in
   research)     GSD_COMMAND="gsd-phase-researcher" ;;
@@ -274,18 +302,24 @@ fi
 
 # ---- 用法/--help ----
 show_usage() {
-  echo "用法: $0 <phase> [model]"
-  echo "範例: $0 7                         (execute mode)"
-  echo "      MODE=research $0 8            (research mode)"
-  echo "      MODE=plan $0 2                (plan mode)"
-  echo "      MODE=check $0 2               (check mode — 驗證已存在的 PLAN.md)"
-  echo "      MODE=revise $0 2              (revise mode — 依 PLAN-CHECK.md 修訂 PLAN.md)"
-  echo "      MODE=code-review $0 2         (code-review mode — 審查已執行 phase 的 commit,產出 REVIEW.md)"
-  echo "      MODE=verify $0 2              (verify mode — goal-backward 驗證 success criteria,產出 VERIFICATION.md)"
-  echo "      MODE=pattern-map $0 8         (pattern-map mode — 分析既有碼庫,產出 PATTERNS.md)"
-  echo "      $0 6.3 opencode/kimi-k2.6"
-  echo "      SERVER_URL=http://localhost:4096 TARGET_DIR=/etf $0 8"
-  echo "      RETRY=true gsd-dispatch 4     (啟用重試 wrapper:最多 3 次,指數退避)"
+  echo "用法: MODE=<mode> $0 <phase> [model]"
+  echo ""
+  echo "❌ 不支持: $0 7    （缺少 MODE，會被拒絕）"
+  echo ""
+  echo "✅ 正確用法:"
+  echo "      MODE=plan $0 11               (規劃 phase)"
+  echo "      MODE=execute $0 11            (執行 PLAN.md)"
+  echo "      MODE=check $0 11              (檢查 PLAN.md 品質)"
+  echo "      MODE=revise $0 11             (修訂 PLAN.md)"
+  echo "      MODE=code-review $0 11        (審查 commits)"
+  echo "      MODE=verify $0 11             (驗證目標達成)"
+  echo "      MODE=pattern-map $0 8         (分析碼庫 patterns)"
+  echo "      MODE=research $0 8            (研究實現方式)"
+  echo ""
+  echo "進階:"
+  echo "      MODE=plan $0 11 opencode/kimi-k2.6"
+  echo "      SERVER_URL=http://localhost:4096 TARGET_DIR=/etf MODE=execute $0 8"
+  echo "      DISPATCH_IDLE_TIMEOUT=300 MODE=plan $0 8"
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then

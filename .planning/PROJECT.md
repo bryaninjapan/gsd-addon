@@ -155,11 +155,40 @@
 
 ---
 
+## 當前專案：Phase 11-13 派工 Prompts 對齐 (2026-09-03 ~ 2026-09-24)
+
+### 概要
+對齐 gsd-addon派工 system 8 個 prompts 與 gsd-core 標準。
+
+| Phase | 日期 | 焦點 | 檔案 |
+|-------|------|------|------|
+| **Phase 11** | 09-03~09-10 | 高影響對齐：check.md, code-review.md, execute.md + dispatch 配置 | [REQUIREMENT.md](./phases/11-dispatch-prompts-alignment/11-REQUIREMENT.md) \| [CONTEXT.md](./phases/11-dispatch-prompts-alignment/11-CONTEXT.md) |
+| **Phase 12** | 09-10~09-17 | 新建 prompts：code-fixer.md, verify.md | [REQUIREMENT.md](./phases/12-dispatch-prompts-alignment-p3/12-REQUIREMENT.md) \| [CONTEXT.md](./phases/12-dispatch-prompts-alignment-p3/12-CONTEXT.md) |
+| **Phase 13** | 09-17~09-24 | 波蘭：plan.md, revise.md, research.md, pattern-map.md + revision-loop 框架 | [REQUIREMENT.md](./phases/13-dispatch-prompts-alignment-polish/13-REQUIREMENT.md) \| [CONTEXT.md](./phases/13-dispatch-prompts-alignment-polish/13-CONTEXT.md) |
+
+### 關鍵決策 (LOCKED)
+1. **版本化輸出**: PLAN-CHECK-01/02/03.md （不是單一檔案）
+2. **YAML frontmatter**: 所有輸出含 status/severity/count fields
+3. **配置傳遞**: gsd-dispatch.sh 傳 DISPATCH_DEPTH/ITERATION/MAX_ITERATIONS via {{CONFIG}}
+4. **gsd-core 引用**: 所有 prompts 引用相關 gsd-core/references/ 文檔
+5. **Revision-Loop 框架**: 完整 check→revise→check 循環（max 3 iterations）
+
+### 成功標準
+✅ 所有 8 prompts 對齐 gsd-core 標準  
+✅ 派工輸出可被 gsd-core workflows 消費  
+✅ Revision-loop 框架完整實裝  
+✅ Phase 1-10 無迴歸  
+✅ Phase 11+ 能執行完整 check-fix-review-execute-verify 循環  
+
+見 [ADR-0001](./adr/0001-dispatch-versioning-and-state-tracking.md) 與 [ADR-0002](./adr/0002-prompt-alignment-with-gsd-core.md) 詳細決策。
+
+---
+
 ## 下一步
 
-**Phase 1**: GitHub 推送與驗證（當前）  
-**Phase 2**: 社區反饋與迭代  
-**Phase 3**: OpenCode/Codex 支援擴展  
-**Phase 4**: Hermes 工作流集成  
+**Phase 11** (當前): 開始派工規劃與執行  
+**Phase 12** (09-10+): 依 Phase 11 完成情況開始  
+**Phase 13** (09-17+): 依 Phase 12 完成情況開始  
+**Phase 14+**: 派工系統後續用途（Dispatch Audit 等）  
 
 見 [ROADMAP.md](./ROADMAP.md) 詳細計畫。
