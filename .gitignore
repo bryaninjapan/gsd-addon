@@ -2,7 +2,7 @@
 .env
 .env.local
 *.log
-/.planning/soldier-logs/*.manifest.json
+/.planning/soldier-logs/*-manifest.json
 /.planning/dispatch-logs/
 *.swp
 .DS_Store

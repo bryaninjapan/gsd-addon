@@ -421,8 +421,9 @@ for p in sorted(glob.glob(os.path.join(log_dir, "phase-*-manifest.json")), rever
     except Exception:
         continue
     if not m.get("finalized", False):
+        git_before = m.get("git_before", "").replace("\n", " ").replace("\r", " ")
         rows.append((m.get("dispatch_id", ""), m.get("timestamp_start", ""),
-                     m.get("status", ""), m.get("git_before", "")))
+                     m.get("status", ""), git_before))
 if rows:
     print("dispatch_id | started | status | git_before")
     for r in rows:

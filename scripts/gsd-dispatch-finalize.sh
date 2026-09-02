@@ -83,6 +83,8 @@ def reljoin(base, p):
 
 # 1. 找「最接近的未 finalize」manifest(W5:掃到第一個 finalized:false 為止,
 #    不用 mtime——retry wrapper 的 -mmin -15 會排除舊的中斷派工)
+# NOTE: Known issue — concurrent finalize can race on same manifest (Phase 10-REVIEW MEDIUM).
+#   Workaround: E2E/retry path serializes finalize via sleep/retry. Future: consider flock.
 candidates = sorted(glob.glob(os.path.join(log_dir, "phase-*-manifest.json")), reverse=True)
 manifest_path = None
 manifest = None
