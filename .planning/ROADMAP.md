@@ -3,7 +3,7 @@
 **Roadmap Version**: 1.4  
 **Total Phases**: 13  
 **Total Milestones**: 4  
-**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Wave 1 tracer complete | Phase 10-11: In progress)
+**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11: ⏸️ Paused)
 
 ---
 
@@ -137,14 +137,17 @@
 ## 里程碑 2：派工審計日誌系統 (v1.4)
 
 **交付物**: 派工中央審計日誌、Playbook 有效性追蹤、多項目聚合  
-**完成時間**: 2026-09-05 預期  
-**成功標準**: 中央 repo 運作 + 多項目日誌聚合 + Playbook 初步驗證
+**完成時間**: 2026-09-02（Phase 9-10）/ Phase 11 ⏸️ 暫停（財務限制）  
+**成功標準**: 
+- ✅ Phase 9: 端到端審計日誌完整流程
+- ✅ Phase 10: 容錯強化 + 18 個 assertions
+- ⏸️ Phase 11: 中央 repo（待办）
 
-**Milestone 2 包含**:
+**Milestone 2 進度**:
 
-- Phase 9: Dispatch Central Audit Log — Tracer（完整流程端到端）
-- Phase 10: Dispatch Central Audit Log — Hardening（容錯 + 測試）
-- Phase 11: Dispatch Central Audit Log — Central Repo（中央 repo + 多項目聚合）
+- ✅ Phase 9: Dispatch Central Audit Log — Tracer（完整流程端到端）✅ 2026-08-27
+- ✅ Phase 10: Dispatch Central Audit Log — Hardening（容錯 + 測試）✅ 2026-09-02
+- ⏸️ Phase 11: Dispatch Central Audit Log — Central Repo（中央 repo + 多項目聚合）— 待办
 
 ---
 
@@ -354,9 +357,10 @@ Plans:
 
 **背景**: Phase 9 tracer 完成後，強化容錯能力與測試覆蓋。
 
-**狀態**: ⏳ 待 Phase 9 完成
+**狀態**: ✅ 完成 (2026-09-02)
 
-**時間**: 2026-08-28 ~ 2026-08-31（3-4 天）
+**時間**: 2026-08-28 ~ 2026-09-02（6 天實際，3-4 天估計）
+**成就**: ✅ 18 net-new assertions | ✅ 0 CRITICAL/HIGH issues | ✅ UAT 8/8 PASS
 
 **Plans:** 2 plans
 - Plan 10-01: Core Implementations (Wave 2-3) — Tasks 1-5: manifest/session-id/mode_pending/git-fix/wrapper (+15 assertions)
@@ -389,12 +393,12 @@ Plans:
 
 ### 10. 成功標準
 
-- [ ] 15 assertions（10-01 Tasks 1-5）已驗證通過 ✓
-- [ ] Baseline 持久化機制實現（遵循 gsd-core 反模式 #1478） ✓
-- [ ] +3 net-new E2E assertions（7a/7b/7c 並發驗證）通過 ✓
-- [ ] 最終 net-new assertions = 18（15 from 10-01 Tasks 1-5 + 3 from 10-02 E2E） ✓
-  - **註**：「18 個 net-new 斷言」指 Phase 10 相對於 Phase 9 的淨新增。絕對 PASS 計數（全部套件累積）會因既有測試而更高（≈89）。
-- [ ] 多項目並發驗證通過 ✓
+- [x] 15 assertions（10-01 Tasks 1-5）已驗證通過 ✓
+- [x] Baseline 持久化機制實現（遵循 gsd-core 反模式 #1478） ✓
+- [x] +3 net-new E2E assertions（7a/7b/7c 並發驗證）通過 ✓
+- [x] 最終 net-new assertions = 18（15 from 10-01 Tasks 1-5 + 3 from 10-02 E2E） ✓
+  - **註**：「18 個 net-new 斷言」指 Phase 10 相對於 Phase 9 的淨新增。絕對 PASS 計數（全部套件累積）會因既有測試而更高（≈105）。
+- [x] 多項目並發驗證通過 ✓
 
 ---
 
