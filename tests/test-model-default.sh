@@ -29,12 +29,10 @@ fail() {
 # 测试 1: 源代码版本的默认模型
 test_source_default_model() {
   local expected="agnes-2.5-flash"
-  local actual=$(grep 'MODEL="\${2:-\${MODEL:-' "$SRC_SCRIPT" | head -1 | sed 's/.*MODEL:-\([^}]*\).*/\1/')
-
-  if [[ "$actual" == "$expected" ]]; then
+  if grep -q 'DEFAULT_MODEL="agnes-2.5-flash"' "$SRC_SCRIPT"; then
     pass "Source script default model is $expected"
   else
-    fail "Source script default model: expected '$expected', got '$actual'"
+    fail "Source script default model: expected '$expected'"
   fi
 }
 
@@ -52,7 +50,7 @@ test_env_override() {
   # 这是一个验证逻辑的测试（不实际执行）
   local script_content=$(cat "$SRC_SCRIPT")
 
-  if echo "$script_content" | grep -q 'MODEL="\${2:-\${MODEL:-'; then
+  if echo "$script_content" | grep -q 'ENV_MODEL="\${MODEL:-}"'; then
     pass "Script supports MODEL environment variable override"
   else
     fail "Script does not properly support MODEL env override"
@@ -64,7 +62,7 @@ test_cli_override() {
   local script_content=$(cat "$SRC_SCRIPT")
 
   if echo "$script_content" | grep -q 'PHASE="\${1:-}"'; then
-    if echo "$script_content" | grep -q 'MODEL="\${2:-\${MODEL:-'; then
+    if echo "$script_content" | grep -q 'CLI_MODEL="\${2:-}"'; then
       pass "Script supports MODEL as second CLI argument"
     else
       fail "Script does not support MODEL as second argument"
