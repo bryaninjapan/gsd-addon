@@ -19,7 +19,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const PROJECT_DIR = path.resolve(__dirname, '../..');
+// ARCHIVED at scripts/dispatch/archive/ → repo root is three levels up (../.. would land on scripts/)
+const PROJECT_DIR = path.resolve(__dirname, '../../..');
 const HERMES_CLI = 'hermes';
 // opencode VARIANT {high,max,minimal} → hermes --reasoning (RESEARCH D4)
 const REASONING_MAP = { minimal: 'low', high: 'medium', max: 'max' };
