@@ -151,6 +151,22 @@ EOF
 chmod +x "$BIN_DIR/gsd-dispatch"
 echo -e "${GREEN}✓ gsd-dispatch command installed${NC}"
 
+# gsd-dispatch-opencode 命令（OpenCode 專用,Phase 18 — 獨立於 shim 的 runtime 特定命令）
+cat > "$BIN_DIR/gsd-dispatch-opencode" << 'EOF'
+#!/bin/bash
+# OpenCode-specific dispatch command (Phase 18)
+# 直接轉發到 gsd-dispatch-opencode.sh,不經 shim 路由。
+export GSD_ADDON_HOME="${GSD_ADDON_HOME:-$HOME/.claude/gsd-addon}"
+if [ ! -f "$GSD_ADDON_HOME/scripts/gsd-dispatch-opencode.sh" ]; then
+    echo "❌ gsd-dispatch-opencode.sh not found at $GSD_ADDON_HOME/scripts/" >&2
+    echo "   Please check your gsd-addon installation." >&2
+    exit 1
+fi
+exec "$GSD_ADDON_HOME/scripts/gsd-dispatch-opencode.sh" "$@"
+EOF
+chmod +x "$BIN_DIR/gsd-dispatch-opencode"
+echo -e "${GREEN}✓ gsd-dispatch-opencode command installed${NC}"
+
 # gsd-test 命令
 cat > "$BIN_DIR/gsd-test" << 'EOF'
 #!/bin/bash
@@ -300,6 +316,8 @@ echo "  gsd-test --workflow <name> --env <env>  # Specify environment"
 echo "  gsd-addon-config show                # Show addon configuration"
 echo "  gsd-dispatch-debug [mode]            # Debug dispatch system"
 echo "  gsd-dispatch-finalize [--project]    # Finalize dispatch → event YAML"
+echo "  gsd-dispatch-opencode [phase]        # OpenCode-specific dispatch (Phase 18)"
+echo "  gsd-dispatch-hermes [phase]          # Hermes-specific dispatch (experimental)"
 echo ""
 echo -e "${BLUE}Dispatch scripts:${RESET}"
 echo "  $GSD_ADDON_HOME/scripts/gsd-dispatch.sh      # Phase dispatch (research/plan/execute)"
