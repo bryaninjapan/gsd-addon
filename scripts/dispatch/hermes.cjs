@@ -98,20 +98,39 @@ function cmdDispatch(args) {
   let sessionId = null;
   let signaled = null;
   // W1(PLAN-CHECK):單一 spawn 規格——detached process group(以便 signal 時 group-kill)+
-  // stdout pipe(session_id 捕獲);stderr inherit(2>> debug log 分流保持)。切勿改回 stdio:'inherit'。
+  // stdout+stderr 均 pipe：--quiet 模式下 session_id 走 stderr，非 quiet 下 Session: 走 stdout。
   const child = child_process.spawn(HERMES_CLI, hermesArgs, {
     detached: true,
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
+
+  const captureSessionId = (text) => {
+    // --quiet 模式: "session_id: 20260904_..."（stderr）
+    // 非 quiet 模式: "Session:        20260904_..."（stdout）
+    const m = text.match(/\bsession_id:\s*([A-Za-z0-9_-]+)/) || text.match(/\bSession:\s+([A-Za-z0-9_-]+)/);
+    if (m && !sessionId) sessionId = m[1];
+  };
 
   child.stdout.on('data', (chunk) => {
     process.stdout.write(chunk);
-    const text = chunk.toString();
-    const m = text.match(/\bsession_id:\s*([A-Za-z0-9_-]+)/);
-    if (m) sessionId = m[1];
+    captureSessionId(chunk.toString());
   });
 
+  child.stderr.on('data', (chunk) => {
+    process.stderr.write(chunk);
+    captureSessionId(chunk.toString());
+  });
+
+  // Heartbeat: --quiet --source tool 模式下 hermes 不輸出到 stdout，
+  // idle watcher 監控 LOG_FILE 增長，看不到活動會在 600s 後 kill。
+  // 每 30s 輸出一行 heartbeat，讓 idle watcher 知道 hermes 還活著。
+  const heartbeat = setInterval(() => {
+    process.stdout.write(`[hermes-heartbeat] ${new Date().toISOString()} session=${sessionId || 'pending'}\n`);
+  }, 30000);
+  heartbeat.unref();
+
   const finish = (code) => {
+    clearInterval(heartbeat);
     const sid = sessionId || ('ses_unknown-' + Math.floor(Date.now() / 1000));
     console.log('HERMES_SESSION_ID=' + sid);
     process.exit(code);

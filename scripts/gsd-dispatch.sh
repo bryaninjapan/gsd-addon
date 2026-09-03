@@ -191,10 +191,27 @@ except Exception as e:
   fi
 }
 
+read_hermes_config_model() {
+  local config_file="$HOME/.hermes/config.yaml"
+  if [[ -f "$config_file" ]]; then
+    python3 -c "
+import re, sys
+try:
+    with open('$config_file', 'r') as f:
+        content = f.read()
+    m = re.search(r'^\s*default:\s*(\S+)', content, re.MULTILINE)
+    if m:
+        print(m.group(1))
+except Exception:
+    pass
+" 2>/dev/null || true
+  fi
+}
+
 # ---- 參數 ----
 PHASE="${1:-}"
-# 優先級: CLI > ENV > OpenCode配置 > 默認值
-OPENCODE_CONFIG_MODEL="$(read_opencode_config_model)"
+RUNTIME="${RUNTIME:-opencode}"
+# 優先級: CLI > ENV > runtime 配置 > 默認值
 CLI_MODEL="${2:-}"
 ENV_MODEL="${MODEL:-}"
 DEFAULT_MODEL="agnes-2.5-flash"
@@ -205,10 +222,12 @@ if [[ -n "$CLI_MODEL" ]]; then
   MODEL="$CLI_MODEL"
 elif [[ -n "$ENV_MODEL" ]]; then
   MODEL="$ENV_MODEL"
-elif [[ -n "$OPENCODE_CONFIG_MODEL" ]]; then
-  MODEL="$OPENCODE_CONFIG_MODEL"
+elif [[ "$RUNTIME" == "hermes" ]]; then
+  HERMES_CONFIG_MODEL="$(read_hermes_config_model)"
+  MODEL="${HERMES_CONFIG_MODEL:-$DEFAULT_MODEL}"
 else
-  MODEL="$DEFAULT_MODEL"
+  OPENCODE_CONFIG_MODEL="$(read_opencode_config_model)"
+  MODEL="${OPENCODE_CONFIG_MODEL:-$DEFAULT_MODEL}"
 fi
 VARIANT="${VARIANT:-high}"
 case "$VARIANT" in
@@ -751,11 +770,17 @@ run_soldier() {
   run_soldier
 ) 2>&1 | tee "$LOG_FILE" || DISPATCH_RC=$?
 
-# Session-id 捕獲(Phase 17):RUNTIME=hermes 時從 soldier log 抓 hermes.cjs 印出的
-# HERMES_SESSION_ID 寫入 manifest runtime_session_id;opencode 沿用既有 extract_session_id。
+# Session-id 捕獲(Phase 17):RUNTIME=hermes 時優先從 hermes agent.log 捕獲，
+# fallback 到 soldier log 的 HERMES_SESSION_ID 行;opencode 沿用既有 extract_session_id。
 RUNTIME_SESSION_ID=""
 if [[ "$RUNTIME" == "hermes" ]]; then
+  HERMES_AGENT_LOG="$HOME/.hermes/logs/agent.log"
+  # 從 hermes agent.log 找本次 dispatch 開始時間後的 session（最後一個 gsd-verifier/executor 等）
   HERMES_SESSION_ID="$(grep "HERMES_SESSION_ID=" "$LOG_FILE" 2>/dev/null | tail -1 | cut -d= -f2)"
+  if [[ -z "$HERMES_SESSION_ID" || "$HERMES_SESSION_ID" == ses_unknown* ]]; then
+    # fallback: 從 hermes agent.log 找最近 dispatch prompt 的 session_id
+    HERMES_SESSION_ID="$(grep "agent.turn_context" "$HERMES_AGENT_LOG" 2>/dev/null | grep "platform=cli" | tail -1 | grep -o 'session=[A-Za-z0-9_-]*' | cut -d= -f2)"
+  fi
   RUNTIME_SESSION_ID="${HERMES_SESSION_ID:-ses_unknown-${LOG_TS}}"
 fi
 
