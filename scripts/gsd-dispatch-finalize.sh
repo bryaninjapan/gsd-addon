@@ -126,7 +126,15 @@ if manifest is None:
     sys.exit(1)
 
 # 2. 從 debug_log 擷取 session id(manifest 已存 end 段時直接沿用)
-session_id = manifest.get("opencode_session_id", "") or ""
+#    Phase 17:runtime=hermes 時優先讀 runtime_session_id(真實 hermes session,
+#    opencode_session_id 對 hermes 是 sentinel ses_unknown-...);opencode 回退到
+#    opencode_session_id(行為不變)。
+runtime = manifest.get("runtime", "opencode")
+session_id = (
+    manifest.get("runtime_session_id") or
+    manifest.get("opencode_session_id") or
+    ""
+)
 debug_log_rel = manifest.get("debug_log", "")
 if debug_log_rel:
     dp = reljoin(project, debug_log_rel)
@@ -136,9 +144,9 @@ if debug_log_rel:
                 dc = f.read()
             m1 = re.search(r"message=created id=ses_[A-Za-z0-9_]+", dc)
             m2 = re.search(r"session\.id=ses_[A-Za-z0-9_]+", dc)
-            if m1:
+            if not session_id and m1:
                 session_id = m1.group(0).split("id=")[-1]
-            elif m2:
+            elif not session_id and m2:
                 session_id = m2.group(0).split("id=")[-1]
         except Exception:
             pass
@@ -220,6 +228,7 @@ if ts_end:
 dispatch_obj = {
     "dispatch": {
         "id": manifest.get("dispatch_id"),
+        "runtime": runtime,
         "opencode_session_id": session_id,
         "project": manifest.get("project"),
         "phase": manifest.get("phase"),

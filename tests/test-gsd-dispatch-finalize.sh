@@ -205,6 +205,53 @@ else
   fail "concurrent finalize: race detected! final_state=$FINAL_STATE (expected true or false)"
 fi
 
+# ---------- Fixture H: Hermes runtime (Phase 17) — runtime field + runtime_session_id ----------
+FIX_H="$TMPD/fix-h"
+mkdir -p "$FIX_H/.planning/soldier-logs"
+python3 - "$FIX_H" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+m = {
+    "dispatch_id": "17-20260903-120000-7000", "project": d, "phase": "17", "mode": "execute",
+    "model": "agnes-2.5-flash", "variant": "high",
+    "timestamp_start": "2026-09-03T12:00:00Z",
+    "soldier_log": ".planning/soldier-logs/phase-17-20260903-120000-7000.log",
+    "debug_log": ".planning/soldier-logs/phase-17-20260903-120000-7000-debug.log",
+    "git_before": "abc123", "timeout_hard": 3600, "timeout_idle": 600,
+    "runtime": "hermes",
+    "status": "in_progress", "finalized": False,
+    "timestamp_end": "2026-09-03T12:10:00Z", "duration_seconds": 600,
+    "exit_code": 0, "opencode_session_id": "ses_unknown-1700000000",
+    "runtime_session_id": "20260903_123456_abc",
+    "git_after": "def456", "summary_md": ".planning/phases/17/17-SUMMARY.md",
+}
+mp = os.path.join(d, ".planning", "soldier-logs", "phase-17-20260903-120000-7000-manifest.json")
+with open(mp, "w") as f:
+    json.dump(m, f, indent=2)
+PY
+OUT_H="$(bash "$FINALIZE" --project "$FIX_H" --dry-run 2>/dev/null)"
+if printf '%s\n' "$OUT_H" | grep -q 'runtime: hermes' \
+   && printf '%s\n' "$OUT_H" | grep -q 'opencode_session_id: 20260903_123456_abc' \
+   && ! printf '%s\n' "$OUT_H" | grep -q 'ses_unknown'; then
+  pass "hermes fixture: runtime=hermes + runtime_session_id used (not ses_unknown sentinel)"
+else
+  fail "hermes fixture: $OUT_H"
+fi
+
+# ---------- Fixture I: opencode manifest without runtime field → defaults to opencode ----------
+FIX_I="$TMPD/fix-i"
+mkdir -p "$FIX_I/.planning/phases/09"
+make_manifest "$FIX_I" "9-20260824-104500-6000" "9" "execute" "0" "1" \
+  ".planning/soldier-logs/phase-9-20260824-104500-6000-debug.log" ""
+echo "message=created id=ses_legacy_test" > "$FIX_I/.planning/soldier-logs/phase-9-20260824-104500-6000-debug.log"
+OUT_I="$(bash "$FINALIZE" --project "$FIX_I" --dry-run 2>/dev/null)"
+if printf '%s\n' "$OUT_I" | grep -q 'runtime: opencode' \
+   && printf '%s\n' "$OUT_I" | grep -q 'opencode_session_id: ses_legacy_test'; then
+  pass "legacy manifest (no runtime field) defaults to runtime: opencode, opencode_session_id intact"
+else
+  fail "legacy fixture: $OUT_I"
+fi
+
 echo ""
 echo "── 結果: $PASS_COUNT PASS / $FAIL_COUNT FAIL ──────────────"
 if [[ $FAIL_COUNT -gt 0 ]]; then
