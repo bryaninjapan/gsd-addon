@@ -14,6 +14,7 @@ Complete reference for using `gsd-dispatch.sh` and the Claude Code skill integra
 6. [Advanced Options](#advanced-options)
 7. [Troubleshooting](#troubleshooting)
 8. [Examples](#examples)
+9. [Hermes Runtime](#hermes-runtime-phase-18)
 
 ---
 
@@ -409,6 +410,44 @@ DISPATCH_IDLE_TIMEOUT=300 MODE=execute ./scripts/gsd-dispatch.sh 16
 # Kill at hard timeout (3600s default)
 # No DISPATCH_IDLE_TIMEOUT override needed
 ```
+
+---
+
+## Hermes Runtime (Phase 18)
+
+Phase 18 把 `gsd-dispatch.sh` 拆分為 runtime 特定腳本。`gsd-dispatch.sh` 變成 shim（路由器），
+`gsd-dispatch-opencode.sh` 與 `gsd-dispatch-hermes.sh` 各自獨立、自給自足。
+
+```bash
+# 預設（opencode）：直接跑 opencode 實作
+MODE=execute ./scripts/gsd-dispatch.sh 16
+MODE=execute ./scripts/gsd-dispatch-opencode.sh 16
+
+# Hermes opt-in：shim 路由或直接呼叫 hermes 實作
+RUNTIME=hermes MODE=execute ./scripts/gsd-dispatch.sh 16
+MODE=execute ./scripts/gsd-dispatch-hermes.sh 16
+```
+
+> **RUNTIME 路由**：RUNTIME 值為 `hermes` 時走 hermes 實作；**其他任何值（含拼寫錯誤）
+> 預設路由至 opencode**（by design，向下相容）。
+
+### Hermes 與 OpenCode 的差異
+
+| 面向 | OpenCode | Hermes |
+|------|----------|--------|
+| 派工呼叫 | `opencode run` | `hermes chat --query-file ... --oneshot --quiet --source tool` |
+| Model 來源 | `~/.config/opencode/opencode.json` | `~/.hermes/config.yaml`（`model.default`） |
+| Session ID | `ses_...`（debug log 擷取） | `YYYYMMDD_HHMMSS_xxxxxx`（RESULT 或 agent.log） |
+| Idle watcher | ✅ 有（`DISPATCH_IDLE_TIMEOUT`） | ❌ 無（hermes `--quiet` 不寫 stdout，監控無效） |
+| Debug log | 獨立 debug log | 無（debug 輸出在 `~/.hermes/logs/agent.log`） |
+| Node.js | 不需要 | 不需要（純 bash） |
+| Manifest | opencode 欄位 | opencode 欄位 + `runtime: "hermes"` + `runtime_session_id` |
+
+**注意**：
+- `gsd-dispatch-hermes` 全局命令（install.sh Phase 17 遺產）硬編碼 `MODE=execute`，
+  只能用來執行 phase；要用其他 MODE 請直接呼叫 `gsd-dispatch-hermes.sh`。
+- Hermes 無 idle watcher，退出碼直接轉發 `hermes chat` 原值（124/125 不適用）。
+- 真實 hermes dispatch 驗證排入 Phase 19（見 CONTEXT D6 Option B CHOSEN）。
 
 ---
 

@@ -91,6 +91,27 @@ gsd-dispatch 已註冊為 Claude Code Skill，在任何 Claude Code session 中�
 
 **詳細指南**: 見 [GSD-DISPATCH-QUICK-GUIDE.md](./GSD-DISPATCH-QUICK-GUIDE.md)
 
+### Runtime 特定腳本（Phase 18 起）
+
+Phase 18 把派工腳本拆分為 runtime 專用版本。`gsd-dispatch.sh` 是 shim（路由器），
+實際派工邏輯在 `gsd-dispatch-opencode.sh`（opencode）與 `gsd-dispatch-hermes.sh`（hermes）。
+
+```bash
+# 方式 A：shim（RUNTIME 環境變數路由，預設 opencode）
+RUNTIME=opencode MODE=execute ./scripts/gsd-dispatch.sh 16
+RUNTIME=hermes MODE=execute ./scripts/gsd-dispatch.sh 16
+
+# 方式 B：直接呼叫 runtime 特定腳本（推薦，行為最明確）
+MODE=execute ./scripts/gsd-dispatch-opencode.sh 16
+MODE=execute ./scripts/gsd-dispatch-hermes.sh 16
+
+# 方式 C：已安裝的全局命令
+gsd-dispatch-opencode 16        # 需先設 MODE
+gsd-dispatch-hermes 16          # Phase 17 遺產，硬編碼 MODE=execute
+```
+
+> RUNTIME 值不是 `hermes` 時一律路由到 opencode（含拼寫錯誤，by design）。
+
 ---
 
 ## Q: 如果修改 gsd-addon，需要重新安裝嗎？
