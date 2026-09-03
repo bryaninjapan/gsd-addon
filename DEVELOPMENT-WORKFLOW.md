@@ -436,6 +436,27 @@ gsd-test --workflow booking-e2e.workflow.yml
 
 ---
 
+## 派工配置傳遞
+
+`gsd-dispatch.sh` 在派工前會解析三個配置環境變數，並以 `{{CONFIG}}` 聚合塊 + 個別佔位符注入 prompt：
+
+| 環境變數 | 值域 | 預設 | 說明 |
+|---------|------|------|------|
+| `DISPATCH_DEPTH` | `quick` / `standard` / `deep` | `standard` | check/code-review 的深度配置 |
+| `DISPATCH_ITERATION` | 非負整數 | 自動推斷（未設時取 phase 目錄最高版本化輸出 `*-PLAN-CHECK-<N>.md`/`*-REVIEW-<N>.md` 的 N + 1，無則 1） | 第 N 輪 check/review（revision-loop 追蹤） |
+| `DISPATCH_MAX_ITERATIONS` | 正整數 | `3` | revision-loop 上限 |
+
+**注入機制**: `gsd-dispatch.sh` 組出 7 行 `{{CONFIG}}` 塊（`mode`/`model`/`variant`/`depth`/`iteration`/`max_iterations`/`today`），並在 `build_prompt()` 中個別代換 `{{DEPTH}}`/`{{ITERATION}}`/`{{MAX_ITERATIONS}}`/`{{CONFIG}}`。非法值（如 `DISPATCH_DEPTH=bogus`、`DISPATCH_MAX_ITERATIONS=0`）在派工前被拒絕（exit 1）。`DRY_RUN` 會印出 `DRY_RUN: DEPTH=`/`ITERATION=`/`MAX_ITERATIONS=`/`CONFIG_BLOCK_LINES=` 供驗證。
+
+**輸出 frontmatter（與 gsd-core 相容）**:
+- **check** → `{{PHASE}}-PLAN-CHECK.md`（canonical）+ `{{PHASE}}-PLAN-CHECK-{{ITERATION}}.md`（審計副本）;frontmatter 含 `status`/`blockers`/`warnings`/`info`/`iteration`/`max_iterations`;返回訊息含 `## Issues` + YAML 契約（`dimension`/`severity`/`finding`/`affected_field`/`suggested_fix`），供 gsd-core revision-loop 解析。
+- **code-review** → `{{PHASE}}-REVIEW.md`（canonical,gsd-core 以 `printf "%02d"` 零填充後用確定性路徑 `REVIEW_FILE="${PHASE_DIR}/${PADDED}-REVIEW.md"` 讀取,並解析 `status:` gate）+ `{{PHASE}}-REVIEW-{{ITERATION}}.md`（審計副本）。
+- **execute** → per-plan `{{PHASE}}-{{PLAN}}-SUMMARY.md`;frontmatter 採 gsd-core schema（`status: complete|halted`/`key-files`/`requirements-completed`(REQUIRED)/可選 `coverage`）。
+
+**注意**: prompts 內對 gsd-core 的引用一律用絕對路徑 `~/.claude/gsd-core/...`（revision-loop、thinking-models-verification、thinking-models-execution、verification-patterns）。canonical REVIEW/SUMMARY 檔名依 phase 號解析——gsd-core 以零填充 `printf "%02d"` 解析,故 canonical 檔名適用於 10+ phase;若對 single-digit phase（1-9）re-dispatch,需確保 phase 號在 ROADMAP 中無零填充（`{{PHASE}}=1` 而非 `01`）,或改 prompts 也採零填充以匹配 gsd-core 的 PADDED 解析。
+
+---
+
 ## 派工排障與重試機制
 
 ### 什麼時候派工失敗？

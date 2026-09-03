@@ -103,6 +103,32 @@ Execution rules:
 - Do not skip a task's verify step. Do not mark a task done without running its verification.
 - Do not touch files outside what the plan's tasks specify, except for: (1) security fixes (DEV_* removal, secrets deletion), (2) dead code cleanup (unreferenced imports/functions), (3) standard plan-adjacent housekeeping (git commits, SUMMARY.md).
 
-When all executable tasks are complete (or you hit a human checkpoint), write `.planning/phases/<phase-dir>/{{PHASE}}-SUMMARY.md` covering: what was built (file list + one-line purpose each), which tasks completed vs. which are blocked on a human checkpoint, any [CONFLICT] or [PLAN-GATE] decisions that need user input, any deviations from the plan and why, and the exact commands to run to verify the phase goal end-to-end.
+Execute task by task following the execution reasoning model in ~/.claude/gsd-core/references/thinking-models-execution.md.
+
+The {{CONFIG}} block injected by the dispatcher carries mode/model/variant/depth/iteration/max_iterations/today — use its depth and iteration settings for your own task execution (this is iteration {{ITERATION}} of max {{MAX_ITERATIONS}}).
+
+When all executable tasks are complete (or you hit a human checkpoint), write a per-plan SUMMARY `.planning/phases/<phase-dir>/{{PHASE}}-NN-SUMMARY.md` (e.g. `11-01-SUMMARY.md` for plan `11-01` — strict gsd-core `{phase}-{plan}-SUMMARY.md` convention; do NOT use a single `{{PHASE}}-SUMMARY.md`) covering: what was built (file list + one-line purpose each), which tasks completed vs. which are blocked on a human checkpoint, any [CONFLICT] or [PLAN-GATE] decisions that need user input, any deviations from the plan and why, and the exact commands to run to verify the phase goal end-to-end. List the other artifacts you produced (modified/created source files, any dependency outputs of the PLAN.md tasks).
+
+SUMMARY.md must start with this YAML frontmatter (gsd-core consumption requirement, per ~/.claude/gsd-core/templates/summary.md):
+---
+phase: <phase-slug>
+plan: <NN> 或 combined
+status: complete | halted
+key-files:
+  created: [list]
+  modified: [list]
+requirements-completed: [plan frontmatter 的所有 REQ-ID]   # REQUIRED
+coverage:   # 可選;提供時 verify-work 依此做確定性 UAT 路由(依 ~/.claude/gsd-core/templates/summary.md 的 <coverage_guidance> 契約)
+   - id: <D-ID>
+     description: <deliverable 的人類可讀描述>
+     requirement: <REQ-ID>   # 可選,對應 requirements-completed 的 REQ-ID
+     verification:           # 證明其達成的測試/命令,每項含 kind/ref/status
+       - kind: unit | integration | e2e | manual_procedural | other
+         ref: <test path 或 command invocation>
+         status: pass | fail | unknown
+     human_judgment: false   # REQUIRED boolean;true 時需加 rationale 說明為何需人工簽核
+# 選用附加欄位(gsd-core 忽略):exit_code: 0 | N、timestamp_start/end: ISO8601
+---
+`status: complete` = plan 完成;`status: halted` = plan 有意停下(gate 失敗/spike 收束)且未完成 tasks。**不要**用 `completed|blocked|interrupted`——gsd-core 不讀這些值。
 
 When done, print a short summary (under 250 words): tasks completed, any [SECURITY]/[CLEANUP] fixes applied, any checkpoints blocking further progress and exactly what's needed to unblock them, and the commit range (`git log --oneline <before>..HEAD`).
