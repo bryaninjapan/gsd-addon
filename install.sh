@@ -46,9 +46,25 @@ if [ -d "scripts" ]; then
     cp -r scripts/* "$GSD_ADDON_HOME/scripts/" 2>/dev/null || true
     # 確保腳本可執行
     chmod +x "$GSD_ADDON_HOME/scripts/"*.sh 2>/dev/null || true
+    # .cjs 適配器(RUNTIME=hermes 用)也設可執行;經 node 呼叫,可執行位元非必須但保持一致
+    chmod +x "$GSD_ADDON_HOME/scripts/dispatch/"*.cjs 2>/dev/null || true
     echo -e "${GREEN}✓ dispatch scripts installed${NC}"
 else
     echo -e "${YELLOW}⚠ scripts directory not found (optional)${NC}"
+fi
+
+# ==================== 安裝 workflow 範本庫（W5 修正：Phase 17 templates） ====================
+
+echo -e "${BLUE}📦 Installing workflow templates...${NC}"
+
+if [ -d "workflows" ]; then
+    mkdir -p "$GSD_ADDON_HOME/workflows"
+    cp -r workflows/* "$GSD_ADDON_HOME/workflows/" 2>/dev/null || true
+    # 確保 JSON 可讀
+    chmod 644 "$GSD_ADDON_HOME/workflows/"*.json 2>/dev/null || true
+    echo -e "${GREEN}✓ workflow templates installed${NC}"
+else
+    echo -e "${YELLOW}⚠ workflows directory not found (optional)${NC}"
 fi
 
 # ==================== 安裝 prompt 範本 ====================
@@ -208,6 +224,25 @@ exec "$GSD_ADDON_HOME/scripts/gsd-dispatch-finalize.sh" "$@"
 EOF
 chmod +x "$BIN_DIR/gsd-dispatch-finalize"
 echo -e "${GREEN}✓ gsd-dispatch-finalize command installed${NC}"
+
+# gsd-dispatch-hermes 命令（RUNTIME=hermes 快捷 wrapper，Phase 17）
+cat > "$BIN_DIR/gsd-dispatch-hermes" << 'EOF'
+#!/bin/bash
+# Global GSD Dispatch for Hermes runtime (experimental)
+#
+# Usage: gsd-dispatch-hermes <phase> [model]
+
+export GSD_ADDON_HOME="${GSD_ADDON_HOME:-$HOME/.claude/gsd-addon}"
+
+if [ ! -f "$GSD_ADDON_HOME/scripts/gsd-dispatch.sh" ]; then
+    echo "❌ gsd-dispatch.sh not found at $GSD_ADDON_HOME/scripts/" >&2
+    exit 1
+fi
+
+exec env RUNTIME=hermes MODE=execute "$GSD_ADDON_HOME/scripts/gsd-dispatch.sh" "$@"
+EOF
+chmod +x "$BIN_DIR/gsd-dispatch-hermes"
+echo -e "${GREEN}✓ gsd-dispatch-hermes command installed${NC}"
 
 # ==================== 更新 PATH ====================
 
