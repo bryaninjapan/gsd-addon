@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// ARCHIVED: Phase 18 — gsd-dispatch-hermes.sh (pure bash) replaces this adapter for
+// runtime dispatch. Kept for reference; test-hermes-workflow.sh assertions preserved
+// against this file (workflow/DAG engine remains the canonical implementation).
 // hermes.cjs — Hermes runtime adapter for gsd-dispatch (Phase 17)
 //
 // Two subcommands:

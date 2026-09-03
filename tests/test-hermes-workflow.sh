@@ -12,7 +12,7 @@
 set -u
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-HERMES_CJS="$REPO_ROOT/scripts/dispatch/hermes.cjs"
+HERMES_CJS="$REPO_ROOT/scripts/dispatch/archive/hermes.cjs"
 PASS_COUNT=0
 FAIL_COUNT=0
 pass() { echo "PASS: $1"; PASS_COUNT=$((PASS_COUNT + 1)); }
