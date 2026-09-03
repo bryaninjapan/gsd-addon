@@ -7,6 +7,72 @@
 
 ---
 
+## 🚀 如何執行 Phase（快速指南）
+
+### 前置條件
+
+- 安裝 gsd-addon: `bash install.sh`
+- 確認 Claude Code 可用
+
+### 執行命令
+
+```bash
+# 方式 1: 從 Claude Code (推薦)
+/gsd-dispatch MODE=execute PHASE=16
+
+# 方式 2: 直接執行 (終端機)
+cd /Users/bryan/Documents/gsd-addon
+MODE=execute ./scripts/gsd-dispatch.sh 16
+
+# 方式 3: 便宜模式（節省成本）
+MODE=execute VARIANT=minimal ./scripts/gsd-dispatch.sh 16
+```
+
+### 完整工作流
+
+```bash
+# 1. 規劃
+MODE=plan ./scripts/gsd-dispatch.sh 16
+
+# 2. 檢查計劃品質
+MODE=check ./scripts/gsd-dispatch.sh 16
+
+# 3. 如果有問題，修訂
+MODE=revise ./scripts/gsd-dispatch.sh 16
+
+# 4. 執行
+MODE=execute ./scripts/gsd-dispatch.sh 16
+
+# 5. 審查 commits
+MODE=code-review ./scripts/gsd-dispatch.sh 16
+
+# 6. 驗證完成標準
+MODE=verify ./scripts/gsd-dispatch.sh 16
+```
+
+### 監控執行進度
+
+```bash
+# 查看 log
+tail -f .planning/soldier-logs/phase-16-*.log
+
+# 查看 manifest（結構化）
+cat .planning/soldier-logs/phase-16-*-manifest.json | jq .
+```
+
+### 常見問題
+
+| 問題 | 解決方案 |
+|------|--------|
+| `MODE 環境變數未設置` | 必須設定 MODE (plan/check/execute/verify 等)，無預設值 |
+| 不知道用什麼 MODE | 見 [GSD-DISPATCH-QUICK-GUIDE.md](../GSD-DISPATCH-QUICK-GUIDE.md) 第「Modes」表格 |
+| 想節省成本 | 用 `VARIANT=minimal` (便宜模式，~5 分鐘) |
+| 派工卡住了 | 檢查 `.planning/soldier-logs/phase-*-*.log`，或用 `gsd-dispatch-debug logs` |
+
+**詳細指南**: 見 [GSD-DISPATCH-QUICK-GUIDE.md](../GSD-DISPATCH-QUICK-GUIDE.md) 和 [DEVELOPMENT-WORKFLOW.md](../DEVELOPMENT-WORKFLOW.md)
+
+---
+
 ## 里程碑 1：GitHub 推送、驗證與 Bug 修復 (v1.1)
 
 **交付物**: 項目上線 + 生產驗證 + 修復已知 Bug  
@@ -699,10 +765,10 @@ Phase 13 (Hermes 集成) ⏳ (start 2026-10-31)
 
 ### ADR-0003: Dispatch MODE Explicit Requirement (Safety Gate) ⭐ **NEW**
 - **檔案**: `.planning/adr/0003-dispatch-mode-explicit-requirement.md`
-- **狀態**: ✅ Accepted (TDD verified: 58/58 tests PASS)
+- **狀態**: 📋 Proposed (TDD verified: 58/58 tests PASS; awaiting Phase 11-13 execution validation)
 - **焦點**: 強制 MODE 明確指定，防止無聲派工失敗
 - **實裝**: gsd-dispatch.sh 改動：拒絕 MODE=unset on actual dispatch（DRY-RUN 仍允許默認）
-- **涉及 Phases**: 11+ (立即生效)
+- **涉及 Phases**: 11+ (驗證中)
 
 ---
 

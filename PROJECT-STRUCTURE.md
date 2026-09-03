@@ -10,7 +10,7 @@
 - Test Orchestration Engine (`gsd-test/engine/`)
 - Global workflow templates (`gsd-test/workflows/`)
 - Global environment configurations (`gsd-test/environments/`)
-- Dispatch system (`dispatch/dispatch.sh`)
+- Dispatch system (`scripts/gsd-dispatch.sh` + retry wrapper)
 - Configuration management (`gsd-config.sh`)
 - Installation automation (`install.sh`)
 - Framework documentation
@@ -28,6 +28,38 @@ bash install.sh
 - Global commands: `gsd-test`, `gsd-dispatch`, `gsd-config`
 - Framework in: `~/.claude/gsd-addon/`
 - Available in: Any project
+
+### 📋 gsd-dispatch 派工系統
+
+**Location**: `scripts/gsd-dispatch.sh`
+
+**Purpose**: Execute GSD phases using cheap AI models (OpenCode, Hermes, etc.)
+
+**Modes** (all require explicit `MODE=`):
+- `research` — Research implementation approach
+- `plan` — Create PLAN.md
+- `check` — Validate plan quality
+- `revise` — Revise plan based on feedback
+- `execute` — Execute PLAN.md (most common)
+- `code-review` — Review executed commits
+- `verify` — Verify success criteria
+- `pattern-map` — Analyze existing patterns
+
+**Usage**:
+```bash
+# From Claude Code (recommended)
+/gsd-dispatch MODE=execute PHASE=16
+
+# Direct bash
+MODE=execute ./scripts/gsd-dispatch.sh 16
+
+# Cheap mode
+VARIANT=minimal MODE=execute ./scripts/gsd-dispatch.sh 16
+```
+
+**CRITICAL**: MODE must be set explicitly. No defaults allowed.
+
+**Full Guide**: See [GSD-DISPATCH-QUICK-GUIDE.md](../GSD-DISPATCH-QUICK-GUIDE.md)
 
 ---
 

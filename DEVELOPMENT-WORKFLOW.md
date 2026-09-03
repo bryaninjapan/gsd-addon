@@ -1,6 +1,99 @@
 # GSD Addon Development Workflow
 
-**Q: 如果修改 gsd-addon，需要重新安裝嗎？**
+---
+
+## 🚀 使用 gsd-dispatch 執行 Phase (新手必讀)
+
+### 快速開始
+
+**從 Claude Code 執行 Phase：**
+
+```bash
+# 執行 Phase 11
+/gsd-dispatch MODE=execute PHASE=11
+
+# 執行 Phase 16（便宜模式）
+/gsd-dispatch MODE=execute PHASE=16 VARIANT=minimal
+
+# 執行 Phase 16.1 (子版本)
+/gsd-dispatch MODE=execute PHASE=16.1
+```
+
+### MODE 是必須的
+
+`gsd-dispatch` 要求 `MODE` 環境變數必須明確設定，**沒有預設值**：
+
+| MODE | 用途 |
+|------|------|
+| `research` | 研究 phase 實現方式 |
+| `plan` | 規劃 phase（生成 PLAN.md） |
+| `check` | 檢查 PLAN.md 品質 |
+| `revise` | 修訂 PLAN.md |
+| `execute` | 執行 PLAN.md（最常用） |
+| `code-review` | 審查已執行的 commits |
+| `verify` | 驗證完成標準 |
+
+**常見錯誤**：
+```bash
+# ❌ 會報錯
+./scripts/gsd-dispatch.sh 11
+
+# ✅ 正確
+MODE=execute ./scripts/gsd-dispatch.sh 11
+```
+
+### 完整操作流程
+
+```bash
+# 1. 規劃 phase
+MODE=plan ./scripts/gsd-dispatch.sh 16
+
+# 2. 檢查計劃品質
+MODE=check ./scripts/gsd-dispatch.sh 16
+
+# 3. 如果有問題，修訂
+MODE=revise ./scripts/gsd-dispatch.sh 16
+
+# 4. 執行計劃
+MODE=execute ./scripts/gsd-dispatch.sh 16
+
+# 5. 審查 commits
+MODE=code-review ./scripts/gsd-dispatch.sh 16
+
+# 6. 驗證完成標準
+MODE=verify ./scripts/gsd-dispatch.sh 16
+```
+
+### 日誌位置
+
+Dispatch 執行的 log 會存在：
+```
+.planning/soldier-logs/phase-N-YYYYMMDD-HHMMSS.log
+```
+
+檢查執行進度：
+```bash
+tail -f .planning/soldier-logs/phase-16-*.log
+```
+
+### Claude Code Integration
+
+gsd-dispatch 已註冊為 Claude Code Skill，在任何 Claude Code session 中都可使用：
+
+```
+/gsd-dispatch MODE=execute PHASE=16
+```
+
+**優點**：
+- 無需輸入完整路徑
+- 自動環境偵測
+- 與 Claude Code 上下文集成
+
+**詳細指南**: 見 [GSD-DISPATCH-QUICK-GUIDE.md](./GSD-DISPATCH-QUICK-GUIDE.md)
+
+---
+
+## Q: 如果修改 gsd-addon，需要重新安裝嗎？
 
 **A: 取決於修改位置和環境。**
 

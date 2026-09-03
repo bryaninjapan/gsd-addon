@@ -1,8 +1,9 @@
 ---
-status: Accepted
+status: Proposed
 date: 2026-09-02
 deciders: bryan
 related: ADR-0001, ADR-0002
+note: Code + TDD verified, but not yet approved for production use. Will be accepted after Phase 11-13 execution validates the safety gate in real派工 scenarios.
 ---
 
 # ADR-0003: Dispatch MODE Explicit Requirement (Safety Gate)

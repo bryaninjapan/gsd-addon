@@ -49,13 +49,28 @@
 | 特性 | 說明 | 狀態 |
 |------|------|------|
 | 軍師士兵模式 | gsd-dispatch.sh 包裝層 | ✅ 完成 |
-| 三種模式 | research / plan / execute | ✅ 完成 |
-| 跨項目派工 | TARGET_DIR 支援 | ✅ 完成 |
+| 8 種模式 | research / plan / check / revise / execute / code-review / verify / pattern-map | ✅ 完成 |
+| Claude Code Skill | `/gsd-dispatch MODE=... PHASE=...` 集成 | ✅ 完成 |
+| 跨項目派工 | TARGET_DIR 支援 + 自動專案偵測 | ✅ 完成 |
 | 權限審計 | 自動化 opencode.json 修復 | ✅ 完成 |
-| 模型選擇 | MODEL + VARIANT 支援 | ✅ 完成 |
-| Liveness 檢查 | 派工死活判斷 + 驗收 | ✅ 完成 |
+| 模型選擇 | MODEL + VARIANT (high/max/minimal) 支援 | ✅ 完成 |
+| Liveness 檢查 | 派工死活判斷 + Idle Watcher | ✅ 完成 |
 
 **狀態**: Production Ready
+
+**使用方式**:
+
+```bash
+# From Claude Code (推薦)
+/gsd-dispatch MODE=execute PHASE=16
+
+# Direct invocation
+MODE=execute ./scripts/gsd-dispatch.sh 11
+MODE=plan ./scripts/gsd-dispatch.sh 16
+MODE=verify ./scripts/gsd-dispatch.sh 16.1
+```
+
+**CRITICAL**: MODE 環境變數必須明確設定，無預設值。見 [GSD-DISPATCH-QUICK-GUIDE.md](../GSD-DISPATCH-QUICK-GUIDE.md)。
 
 ---
 

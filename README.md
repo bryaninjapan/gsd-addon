@@ -94,12 +94,46 @@ gsd-test --workflow booking-e2e.workflow.yml --output results.json
 
 ### Run Dispatch
 
+#### Command-line Usage
+
 ```bash
 gsd-dispatch 1 local      # Phase 1, local environment
 gsd-dispatch 2 staging    # Phase 2, staging environment
 ```
 
-**Model Configuration:**
+#### Using gsd-dispatch with Claude Code (Recommended)
+
+The dispatch system is integrated with Claude Code's Skill system for seamless phase execution:
+
+```bash
+# From Claude Code, use the gsd-dispatch skill
+/gsd-dispatch MODE=execute PHASE=16
+/gsd-dispatch MODE=plan PHASE=11
+/gsd-dispatch MODE=verify PHASE=16a
+```
+
+**Available Modes:**
+- `MODE=research` — Research phase implementation approach
+- `MODE=plan` — Plan phase (generate PLAN.md)
+- `MODE=check` — Validate PLAN.md quality
+- `MODE=revise` — Revise PLAN.md based on feedback
+- `MODE=execute` — Execute PLAN.md (generate SUMMARY.md + commits)
+- `MODE=code-review` — Review executed commits
+- `MODE=verify` — Verify success criteria
+- `MODE=pattern-map` — Analyze existing code patterns
+
+**Direct Bash invocation** (if not using Skill system):
+
+```bash
+# MODE environment variable must be explicitly set
+MODE=execute ./scripts/gsd-dispatch.sh 11
+MODE=plan ./scripts/gsd-dispatch.sh 16
+MODE=verify ./scripts/gsd-dispatch.sh 16.1
+```
+
+**CRITICAL**: `MODE` is mandatory — no defaults allowed. The script will fail if MODE is not explicitly set.
+
+#### Model Configuration
 
 The dispatch system uses AI agents (soldiers) to execute phases. Models are selected with this priority:
 
@@ -111,10 +145,10 @@ The dispatch system uses AI agents (soldiers) to execute phases. Models are sele
 
 ```bash
 # Use OpenCode config (recommended for consistency)
-./scripts/gsd-dispatch.sh 8
+MODE=execute ./scripts/gsd-dispatch.sh 8
 
 # Override with environment variable (temporary)
-MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8
+MODE=execute MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8
 
 # Override with CLI argument (one-time override)
 ./scripts/gsd-dispatch.sh 8 opencode-go/kimi-k2.6
@@ -123,6 +157,9 @@ MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8
 VARIANT=minimal ./scripts/gsd-dispatch.sh 8  # faster, cheaper
 VARIANT=high ./scripts/gsd-dispatch.sh 8     # default
 VARIANT=max ./scripts/gsd-dispatch.sh 8      # slowest, best reasoning
+
+# Cross-project dispatch
+TARGET_DIR=/path/to/project MODE=execute ./scripts/gsd-dispatch.sh 16
 ```
 
 **Available Models** (via OpenCode integrations):
@@ -140,7 +177,15 @@ Edit `~/.config/opencode/opencode.json`:
 }
 ```
 
-See `./scripts/gsd-dispatch.sh -h` for all dispatch modes and options.
+#### Additional Options
+
+- `VARIANT` — Reasoning effort: `high` (default), `max`, or `minimal`
+- `TARGET_DIR` — Cross-project dispatch target (default: git root)
+- `SERVER_URL` — Shared server URL for distributed dispatch
+- `DISPATCH_LOG_LEVEL` — Debug level: `DEBUG` (default), `INFO`, `WARN`, `ERROR`
+- `DISPATCH_IDLE_TIMEOUT` — Soft idle timeout seconds (default: 600)
+
+**See** [GSD-DISPATCH-QUICK-GUIDE.md](./GSD-DISPATCH-QUICK-GUIDE.md) **for complete dispatch documentation and troubleshooting.**
 
 ### Manage Configuration
 
