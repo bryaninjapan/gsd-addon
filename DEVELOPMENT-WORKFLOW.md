@@ -443,7 +443,7 @@ gsd-test --workflow booking-e2e.workflow.yml
 | 環境變數 | 值域 | 預設 | 說明 |
 |---------|------|------|------|
 | `DISPATCH_DEPTH` | `quick` / `standard` / `deep` | `standard` | check/code-review 的深度配置 |
-| `DISPATCH_ITERATION` | 正整數（最小 1） | 自動推斷（未設時取 phase 目錄最高版本化輸出 `*-PLAN-CHECK-<N>.md`/`*-REVIEW-<N>.md` 的 N + 1，無則 1） | 第 N 輪 check/review（revision-loop 追蹤） |
+| `DISPATCH_ITERATION` | 正整數（最小 1） | 自動推斷（未設時取 phase 目錄最高版本化輸出 `*-PLAN-CHECK-<N>.md`/`*-REVIEW-<N>.md` 的 N + 1，無則 1） | 第 N 輪 check/review（revision-loop 追蹤）；驗證總是運行，但僅在 check/code-review 中有意義 |
 | `DISPATCH_MAX_ITERATIONS` | 正整數 | `3` | revision-loop 上限 |
 
 **注入機制**: `gsd-dispatch.sh` 組出 7 行 `{{CONFIG}}` 塊（`mode`/`model`/`variant`/`depth`/`iteration`/`max_iterations`/`today`），並在 `build_prompt()` 中個別代換 `{{DEPTH}}`/`{{ITERATION}}`/`{{MAX_ITERATIONS}}`/`{{CONFIG}}`。非法值（如 `DISPATCH_DEPTH=bogus`、`DISPATCH_MAX_ITERATIONS=0`）在派工前被拒絕（exit 1）。`DRY_RUN` 會印出 `DRY_RUN: DEPTH=`/`ITERATION=`/`MAX_ITERATIONS=`/`CONFIG_BLOCK_LINES=` 供驗證。

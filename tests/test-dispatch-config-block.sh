@@ -36,6 +36,9 @@ git init -q "$FIX"
 cat > "$FIX/.planning/ROADMAP.md" <<'EOF'
 # Fixture Roadmap
 
+## Phase 3: Single Digit Test
+Goal text.
+
 ## Phase 11: Dispatch Prompts Alignment
 Goal text.
 
@@ -81,11 +84,12 @@ else
 fi
 
 # --- A5: DISPATCH_ITERATION=abc and DISPATCH_MAX_ITERATIONS=0 rejected ---
-OUT_A5a="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=abc DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
+# Note: unset MODE to ensure validation runs (scoped to check/code-review modes)
+OUT_A5a="$(cd "$FIX" && env -u MODE -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=abc DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
 RC_A5a=$?
-OUT_A5b="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_MAX_ITERATIONS=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
+OUT_A5b="$(cd "$FIX" && env -u MODE -u RUNTIME_DIR -u TARGET_DIR DISPATCH_MAX_ITERATIONS=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
 RC_A5b=$?
-OUT_A5c="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
+OUT_A5c="$(cd "$FIX" && env -u MODE -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
 RC_A5c=$?
 if [[ $RC_A5a -ne 0 ]] && [[ $RC_A5b -ne 0 ]] && [[ $RC_A5c -ne 0 ]]; then
   pass "config-block-5: DISPATCH_ITERATION=abc/0 and DISPATCH_MAX_ITERATIONS=0 rejected"
