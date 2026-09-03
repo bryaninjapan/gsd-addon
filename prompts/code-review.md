@@ -11,6 +11,10 @@ Read first, in this order:
 4. .planning/PROJECT.md — locked architecture decisions (L1-L8 style) the code must not violate
 5. .planning/phases/<phase-dir>/CONTEXT.md if it exists — locked user decisions (D-XX)
 
+Review depth: {{DEPTH}} (quick | standard | deep).
+This is review iteration {{ITERATION}} of max {{MAX_ITERATIONS}}. If CRITICAL/HIGH issues remain and iteration < {{MAX_ITERATIONS}}, they will be fixed and re-reviewed in the next round (revision-loop).
+Review using the reasoning model in ~/.claude/gsd-core/references/thinking-models-verification.md, and validate that each verify command in the code actually proves its criterion is achieved using ~/.claude/gsd-core/references/verification-patterns.md.
+
 Phase section from ROADMAP.md:
 ---
 {{PHASE_SECTION}}
@@ -37,7 +41,20 @@ Classify every issue as:
 - **MEDIUM** — a real but lower-severity issue (defense-in-depth gap, edge case with low probability, meaningful quality problem).
 - **LOW** — worth noting, not blocking.
 
-Output: write `.planning/phases/<phase-dir>/{{PHASE}}-REVIEW.md` (find the exact phase directory name under .planning/phases/ that matches phase {{PHASE}}) with this structure:
+Before writing the report, prepend this YAML frontmatter to the top of the file (gsd-core consumption requirement; `status: clean` is the pass value for gsd-core's execute-phase gate):
+---
+status: clean | issues_found
+files_reviewed: N
+critical: C
+high: H
+medium: M
+low: L
+total: C+H+M+L
+iteration: {{ITERATION}}
+max_iterations: {{MAX_ITERATIONS}}
+---
+
+Output: write `.planning/phases/<phase-dir>/{{PHASE}}-REVIEW.md` (canonical file — gsd-core's execute-phase gate and code-review workflow read this one; find the exact phase directory name under .planning/phases/ that matches phase {{PHASE}}), and ALSO write an identical audit copy `.planning/phases/<phase-dir>/{{PHASE}}-REVIEW-{{ITERATION}}.md`, with this structure:
 
 # Phase {{PHASE}} Code Review Report
 **Date / Reviewer / Commit range reviewed**
