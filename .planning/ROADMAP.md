@@ -3,7 +3,7 @@
 **Roadmap Version**: 1.6  
 **Total Phases**: 18  
 **Total Milestones**: 4  
-**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11-13: 🔄 Dispatch Prompts Alignment | Phase 14: ⏸️ Paused) | Phase 17: ✅ Hermes 集成完成 | Phase 18: 📋 Dispatch Script Split（待執行）
+**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11-13: 🔄 Dispatch Prompts Alignment | Phase 14: ⏸️ Paused) | Phase 17: ✅ Hermes 集成完成 | Phase 18: ✅ Dispatch Script Split（完成，真實 dispatch 移至 Phase 19）
 
 ---
 
@@ -674,46 +674,47 @@ Plans:
 
 **背景**: Phase 17 真實 dispatch 測試後確認，OpenCode 和 Hermes 的行為模型根本不同，強行共用一個腳本是持續 bug 的根源（見 `17-DISPATCH-REFACTOR-DECISION.md` 和 `17-REFACTOR-ANALYSIS.md`）。
 
-**狀態**: 📋 待執行（Phase 17 文件完成後開始）
+**狀態**: ✅ 完成（2026-09-04，測試 94/94 + 輔助套件 PASS；真實 hermes dispatch defer 至 Phase 19）
 
-**時間**: 2026-09-04 ~ 2026-09-06（預估 2-3 天）
+**時間**: 2026-09-04 ~ 2026-09-06（預估 2-3 天，實際 1 天）
 
 ### 任務清單
 
 #### 18.1 建立 gsd-dispatch-hermes.sh
 
-- [ ] 以 `~/.hermes/scripts/hermes-check` 模式為基礎（88 行純 bash）
-- [ ] 直接呼叫 `hermes chat`，不經 Node.js 適配層
-- [ ] 移除 idle watcher、heartbeat、tee LOG_FILE
-- [ ] 從 `~/.hermes/config.yaml` 讀取 model
-- [ ] Session ID 從 RESULT 或 agent.log 捕獲
-- [ ] 保留 manifest 寫入、telegram alert、git before/after
+- [x] 以 `~/.hermes/scripts/hermes-check` 模式為基礎（88 行純 bash）
+- [x] 直接呼叫 `hermes chat`，不經 Node.js 適配層
+- [x] 移除 idle watcher、heartbeat、tee LOG_FILE
+- [x] 從 `~/.hermes/config.yaml` 讀取 model
+- [x] Session ID 從 RESULT 或 agent.log 捕獲
+- [x] 保留 manifest 寫入、telegram alert、git before/after
 
 #### 18.2 建立 gsd-dispatch-opencode.sh
 
-- [ ] 複製 `gsd-dispatch.sh` 為基礎
-- [ ] 移除所有 `if [[ "$RUNTIME" == "hermes" ]]` 分岔
-- [ ] 移除 `read_hermes_config_model()` 函數
-- [ ] 移除 session ID 的 hermes fallback（agent.log 讀取）
-- [ ] 還原 model 選擇邏輯（opencode only）
-- [ ] 確認所有現有測試繼續通過
+- [x] 複製 `gsd-dispatch.sh` 為基礎
+- [x] 移除所有 `if [[ "$RUNTIME" == "hermes" ]]` 分岔
+- [x] 移除 `read_hermes_config_model()` 函數
+- [x] 移除 session ID 的 hermes fallback（agent.log 讀取）
+- [x] 還原 model 選擇邏輯（opencode only）
+- [x] 確認所有現有測試繼續通過（58/58）
 
 #### 18.3 改造 gsd-dispatch.sh 為 shim
 
-- [ ] 改寫為路由器（根據 RUNTIME 轉發到正確腳本）
-- [ ] 向下兼容所有現有命令
+- [x] 改寫為路由器（根據 RUNTIME 轉發到正確腳本）
+- [x] 向下兼容所有現有命令（路由驗證 PASS）
 
 #### 18.4 測試與驗證
 
-- [ ] 現有測試套件全數通過（test-gsd-dispatch.sh、test-gsd-dispatch-finalize.sh）
-- [ ] 新 `tests/test-gsd-dispatch-hermes.sh` 測試套件
-- [ ] test-hermes-workflow.sh 路徑更新後 11/11 PASS
+- [x] 現有測試套件全數通過（test-gsd-dispatch.sh 58/58、test-gsd-dispatch-finalize.sh 12/12）
+- [x] 新 `tests/test-gsd-dispatch-hermes.sh` 測試套件（13/13）
+- [x] test-hermes-workflow.sh 路徑更新後 11/11 PASS
+- [x] test-hermes-dispatch.sh 標記 DEPRECATED
 
 #### 18.5 文件更新
 
-- [ ] GSD-DISPATCH-QUICK-GUIDE.md（Hermes runtime 章節）
-- [ ] DEVELOPMENT-WORKFLOW.md（派工命令更新）
-- [ ] install.sh（gsd-dispatch-opencode 命令安裝）
+- [x] GSD-DISPATCH-QUICK-GUIDE.md（Hermes runtime 章節）
+- [x] DEVELOPMENT-WORKFLOW.md（派工命令更新）
+- [x] install.sh（gsd-dispatch-opencode 命令安裝）
 
 ### Phase 18 成功標準
 

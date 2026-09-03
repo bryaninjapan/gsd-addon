@@ -5,7 +5,7 @@
 **Initiative**: Unified dispatch, test orchestration, and dynamic scheduling across GSD runtimes  
 **Scope**: Complete test framework + dispatch system + multi-runtime scheduling support  
 **Timeline**: 2 milestones, 4 phases  
-**Status**: ✅ Phase 1-17 Complete | Phase 18: Dispatch Script Split（進行中）
+**Status**: ✅ Phase 1-18 Complete | Phase 19: Real Hermes Dispatch Verification（待執行）
 **GitHub**: https://github.com/bryaninjapan/gsd-addon  
 
 ---
@@ -178,11 +178,12 @@ MODE=verify ./scripts/gsd-dispatch.sh 16.1
 
 | 狀態 | 項目 |
 |------|------|
-| ✅ 完成 | `gsd-dispatch-opencode.sh` 建立（git history e0985d6 版本取出，58/58 測試通過） |
-| ✅ 完成 | Phase 18 CONTEXT.md、REFACTOR-ANALYSIS.md、ADR 文件 |
-| ✅ 完成 | 所有決策鎖定（D1-D6）+ plan check 修復（6 warnings, 3 info） |
-| ✅ 完成 | Phase 18 PLAN.md 完成（6 tasks，總計 5.5-6.5 hours） |
-| ⏳ 待執行 | Task 1-6 依序執行 |
+| ✅ 完成 | `gsd-dispatch-opencode.sh` 建立（opencode-only，58/58 測試通過） |
+| ✅ 完成 | `gsd-dispatch-hermes.sh` 建立（純 bash，250 行，13/13 測試通過） |
+| ✅ 完成 | `gsd-dispatch.sh` shim 路由（RUNTIME=hermes→hermes.sh，其他→opencode.sh） |
+| ✅ 完成 | hermes.cjs 移入 `scripts/dispatch/archive/`（test-hermes-workflow.sh 11/11 保留） |
+| ✅ 完成 | Phase 18 文件（QUICK-GUIDE、DEVELOPMENT-WORKFLOW）+ install.sh opencode 命令 |
+| ⏳ 待執行 | Phase 19：真實 hermes dispatch 驗證（D6 Option B CHOSEN） |
 
 詳見 [Phase 18 CONTEXT](.planning/phases/18-dispatch-script-split/18-CONTEXT.md)。
 
