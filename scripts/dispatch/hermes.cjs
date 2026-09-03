@@ -244,7 +244,9 @@ function cmdWorkflow(args) {
   const steps = [];
   for (const rawStep of raw.steps || []) {
     const phaseExpr = typeof rawStep.phase === 'string' ? rawStep.phase : null;
-    const resolvedPhase = phaseExpr ? interpolateString(phaseExpr, ctx, undefined) : undefined;
+    const resolvedPhase = phaseExpr
+      ? interpolateString(phaseExpr, ctx, undefined)
+      : (rawStep.phase != null ? String(rawStep.phase) : undefined);
     const stepCtx = { ...ctx, step: { ...rawStep, phase: resolvedPhase } };
     steps.push(interpolateDeep(rawStep, stepCtx, resolvedPhase));
   }
