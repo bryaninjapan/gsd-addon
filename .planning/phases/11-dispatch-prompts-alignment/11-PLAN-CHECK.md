@@ -1,14 +1,12 @@
 # Phase 11 Plan Check — Goal-Backward Verification Report
 
 **Checker**: gsd-plan-checker (goal-backward, adversarial)
-**Date**: 2026-09-02
-**Phase**: 11 — Dispatch Prompts Alignment (Phase 2: High-Impact)
-**Plan(s) verified**: `11-01-PLAN.md` (Wave 1, 2 tasks), `11-02-PLAN.md` (Wave 2, 3 tasks)
-**Status**: **ISSUES FOUND — 0 blocker(s), 4 warning(s), 4 info**
+**Date**: 2026-09-03
+**Phase**: 11 — Dispatch Prompts Alignment — Phase 2 (High-Impact)
+**Plan(s) verified**: `11-01-PLAN.md` (Wave 1, Tasks 1-2), `11-02-PLAN.md` (Wave 2, Tasks 3-5) — current working-tree revisions (uncommitted vs HEAD `9b9fea2`)
+**Status**: **ISSUES FOUND — 0 blocker(s), 1 warning(s), 10 info**
 
-Ground truth verified against: `.planning/ROADMAP.md` §Phase 11, `.planning/phases/11-dispatch-prompts-alignment/11-REQUIREMENT.md`, `11-CONTEXT.md`, `.planning/PROJECT.md`, `.planning/adr/0002-prompt-alignment-with-gsd-core.md`, and actual source at HEAD `c275123`: `scripts/gsd-dispatch.sh`, `prompts/{check,code-review,execute}.md`, `tests/*.sh`, `.planning/phases/12-dispatch-prompts-alignment-p3/12-01-PLAN.md`, plus real gsd-core consumers (`~/.claude/gsd-core/workflows/{code-review,execute-phase,plan-review-convergence}.md`, `templates/summary*.md`, `references/revision-loop.md`).
-
-No RESEARCH file exists for this phase (ADR-0002 is the design source) — consistent with prior check.
+Ground truth verified against: `.planning/ROADMAP.md` §Phase 11 (goal / 改動清單 / 3 success criteria), `11-REQUIREMENT.md` (R1-R4, SC1-SC7), `11-CONTEXT.md` (D1-D5, C1-C4, all LOCKED), `.planning/PROJECT.md` (locked decisions #1-#5), the actual source (`scripts/gsd-dispatch.sh` 843 lines, `prompts/{check,code-review,execute,revise}.md`, all 7 `tests/*.sh`), `.planning/phases/12-dispatch-prompts-alignment-p3/12-01-PLAN.md`, and the real gsd-core consumers under `~/.claude/gsd-core/`. Every load-bearing line number, schema field, assertion baseline, and gsd-core consumer path was re-verified against real files. No `*-RESEARCH.md` exists for this phase (ADR-0002 is the design source) — consistent with the plan's framing.
 
 ---
 
@@ -16,37 +14,39 @@ No RESEARCH file exists for this phase (ADR-0002 is the design source) — consi
 
 | Requirement | Covering Task(s) | Method | Coverage |
 |---|---|---|---|
-| R1.1 check.md → canonical `{{PHASE}}-PLAN-CHECK.md` + versioned audit `-{{ITERATION}}.md` | 11-01 T2 step 4 | grep | ✅ |
-| R1.2 code-review.md → canonical `{{PHASE}}-REVIEW.md` + versioned audit | 11-02 T3 step 5 | grep | ✅ |
-| R1.3 execute.md → SUMMARY.md gsd-core-schema frontmatter | 11-02 T4 step 1 | grep | ✅ |
-| R1.4 All 3 prompts frontmatter | 11-01 T2 / 11-02 T3+T4 | Task 5 step 2 | ✅ |
-| R2.1 check.md → revision-loop + thinking-models-verification | 11-01 T2 step 2-3 | grep (abs path) | ✅ |
-| R2.2 code-review.md → thinking-models-verification + verification-patterns | 11-02 T3 step 3 | grep (abs path) | ✅ |
-| R2.3 execute.md → thinking-models-execution | 11-02 T4 step 2 | grep (abs path) | ✅ |
-| R2.4 prompts use `{{ITERATION}}`/`{{MAX_ITERATIONS}}` | 11-01 T2 / 11-02 T3+T4 | grep ×6 | ✅ |
-| R3.1 validate DISPATCH_DEPTH (shallow/standard/deep) | 11-01 T1 step 1 | test A4 | ✅ |
-| R3.2 track ITERATION (auto-infer next round from versioned outputs) | 11-01 T1 step 2 | test A3/A8 | ✅ |
-| R3.3 pass `{{CONFIG}}` block | 11-01 T1 step 2-3 | test A6 (7 lines) | ✅ |
+| R1.1 check.md → canonical `{{PHASE}}-PLAN-CHECK.md` + versioned audit copy | 11-01 T2 step 4 | grep `{{PHASE}}-PLAN-CHECK.md` + `PLAN-CHECK-{{ITERATION}}.md` | ✅ (REQUIREMENT already reconciled to canonical+audit contract) |
+| R1.2 code-review.md → canonical `{{PHASE}}-REVIEW.md` + versioned audit | 11-02 T3 step 5 | grep ×2 | ✅ |
+| R1.3 execute.md → SUMMARY.md gsd-core-schema frontmatter | 11-02 T4 step 1 | grep (status/key-files/requirements-completed/coverage) | ✅ |
+| R1.4 all 3 prompts frontmatter (status/severity/count) | 11-01 T2 / 11-02 T3+T4 | Task 5 step 2 (`^status:` ×3) | ✅ |
+| R2.1 check.md → revision-loop + thinking-models-verification | 11-01 T2 step 2-3 | grep abs-path ×2 | ✅ |
+| R2.2 code-review.md → thinking-models-verification + verification-patterns | 11-02 T3 step 3 | grep abs-path ×2 | ✅ |
+| R2.3 execute.md → thinking-models-execution | 11-02 T4 step 2 | grep abs-path | ✅ |
+| R2.4 prompts use `{{ITERATION}}`/`{{MAX_ITERATIONS}}` | 11-01 T2 / 11-02 T3+T4 | grep ×6 + tracer `PROMPT_PLACEHOLDERS_LEFT=0` | ✅ |
+| R3.1 accept/validate DISPATCH_DEPTH (quick/standard/deep) | 11-01 T1 step 1 | test A4 | ✅ vocab matches gsd-core `code-review.md:441,444` |
+| R3.2 track ITERATION (auto-infer next round) | 11-01 T1 step 1-2 | test A3/A8 | ✅ `*-PLAN-CHECK-1.md` → ITERATION=2 |
+| R3.3 pass `{{CONFIG}}` block | 11-01 T1 step 2-3 | test A6 | ✅ `CONFIG_BLOCK_LINES=7` (block is exactly 7 lines) |
 | R3.4 build_prompt substitutes 4 new placeholders | 11-01 T1 step 3 | test A2 | ✅ |
-| R4.1 REVIEW.md consumable by gsd-core (execute-phase gate + code-review workflow; **plan-review-convergence re-scoped out — evidence-verified**) | 11-02 T3 step 1 | Task 5 step 4 (reads gsd-core files) | ⚠️ re-scoped, needs sign-off (W2) |
-| R4.2 PLAN-CHECK feeds revision-loop (`## Issues` + YAML contract) | 11-01 T2 step 5 | Task 5 step 4 | ✅ |
-| R4.3 SUMMARY.md frontmatter for gsd-core verification | 11-02 T4 step 1 | Task 5 step 4 (vs `templates/summary*.md`) | ⚠️ `exit_code` demoted to optional, untraced (W3) |
-| REQ SC4 revision-loop aware | 11-01 T2 step 2 | grep iteration:/max_iterations: | ⚠️ sentence not directly grepped (I3) |
-| REQ SC5 thinking-models references | 11-01 T2 / 11-02 T3+T4 | Task 5 step 7 | ✅ |
-| REQ SC6 all references resolve | 11-02 T5 step 7 | `test -f` ×4 | ⚠️ partial scan (W4) |
-| REQ SC7 Phase 12 unblocking | 11-02 T5 step 5 | grep 12-01 depends_on | ✅ |
+| R4.1 REVIEW consumable (execute-phase gate + code-review workflow; plan-review-convergence re-scoped) | 11-02 T3 step 1 | Task 5 step 4 (reads gsd-core consumers) | ✅ re-scope verified: `plan-review-convergence.md` consumes `${padded}-REVIEWS.md` + `CYCLE_SUMMARY` (lines 191/193/346), not single REVIEW.md |
+| R4.2 PLAN-CHECK feeds revision-loop (`## Issues` + YAML contract) | 11-01 T2 step 5 | Task 5 step 4 | ✅ contract verified at `revision-loop.md:45-47` |
+| R4.3 SUMMARY.md gsd-core-schema frontmatter | 11-02 T4 step 1 | Task 5 step 4 (vs `templates/summary.md`) | ✅ `key-files`:36 / `requirements-completed`:48 (REQUIRED) / `coverage`:53 / `status: complete`:71 |
+| REQ SC4 revision-loop aware | 11-01 T2 step 2 | grep `iteration:`/`max_iterations:` | ✅ |
+| REQ SC5 thinking-models references | 11-01 T2 / 11-02 T3+T4 | Task 5 step 7 | ✅ all 4 refs exist on disk |
+| REQ SC6 all references resolve | 11-02 T5 step 7 | extract-all + `test -f` | ✅ |
+| REQ SC7 Phase 12 unblocking | 11-02 T5 step 5 | grep 12-01 `depends_on` (currently `[]`; fallback fixes to `[11-01, 11-02]`) | ✅ |
 
-No requirement has **zero** coverage. R1–R3 fully covered with concrete, greppable verify steps.
+**Verdict**: every R1-R4 and REQ SC4-SC7 has a covering task with an executable verify; no zero-coverage requirement. All prior acceptance-gate defects (CONFIG_BLOCK_LINES, phase-2-5 loop, shallow→quick vocabulary) are confirmed fixed in the current files.
 
 ---
 
 ## 2. Success Criteria Traceability (ROADMAP ground truth)
 
-| Success Criterion | Delivering Task(s) | Verdict |
-|---|---|---|
-| **SC1** 所有 prompts 有 YAML frontmatter | 11-01 T2 (check) + 11-02 T3 (code-review) + 11-02 T4 (execute) → Task 5 step 2 (verify) | ✅ Covered |
-| **SC2** gsd-dispatch 正確傳遞配置 | 11-01 T1 (plumbing) → Task 5 step 3 (3-mode dry-run, `PROMPT_PLACEHOLDERS_LEFT=0`) | ✅ Covered |
-| **SC3** Phase 12 派工輸出與 gsd-core 相容 | 11-01 T2 + 11-02 T3+T4 (output contracts) → Task 5 step 4 (verification **reads real gsd-core consumer files**: `execute-phase.md:1225-1226`, `templates/summary*.md`, `revision-loop.md:46`) | ✅ Covered (was B1 blocker in prior check; now directly verified against consumers) |
+| Success Criterion | Delivering Task(s) | Verifying Task(s) | Verdict |
+|---|---|---|---|
+| **SC1** 所有 prompts 有 YAML frontmatter | 11-01 T2 (check) + 11-02 T3 (code-review) + 11-02 T4 (execute) | Task 5 step 2 (`grep '^status:'` ×3, in-scope prompts) | ✅ Covered |
+| **SC2** gsd-dispatch 正確傳遞配置 | 11-01 T1 (env parse + validation + `{{CONFIG}}` + 4 substitutions + DRY_RUN lines, wired to both dry-run `:558` and real dispatch `:598`) | Task 5 step 3 (3-mode dry-run; `CONFIG_BLOCK_LINES=7`) | ✅ Covered & executable |
+| **SC3** Phase 12 派工輸出與 gsd-core 相容 | 11-01 T2 + 11-02 T3+T4 (output contracts) | Task 5 step 4 (reads real gsd-core consumers: `execute-phase.md:1225-1226`, `templates/summary.md`, `revision-loop.md:45-47`) + step 5 (Phase 12 dependency) | ✅ Covered |
+
+Every ROADMAP success criterion has both a delivering task and an automated verifying task whose assertions were verified against current source.
 
 ---
 
@@ -54,16 +54,16 @@ No requirement has **zero** coverage. R1–R3 fully covered with concrete, grepp
 
 | # | Dimension | Result |
 |---|---|---|
-| 1 | Requirement Coverage | ✅ all R1.1–R3.4 fully covered; R4.x covered with documented re-scoping (W2/W3) |
-| 2 | Task Completeness | ✅ 5/5 tasks have concrete files, specific actions, verify commands, done criteria |
-| 3 | Dependency Correctness | ✅ acyclic; 11-02 `depends_on: [11-01]`; T2/3/4 gated on T1 substitution; T5 gated on T1-4 |
-| 4 | Key Links / Wiring | ✅ find globs widened (B2 fixed, test A7); SC3 verification wired to real gsd-core consumers; tracer dry-runs close the loop |
-| 5 | Scope Sanity | ✅ 2 plans × 2-3 tasks, each 0.25-0.5 day; within 2-3 tasks/plan target |
-| 6 | Success-Criteria Traceability | ✅ SC1/SC2/SC3 each have delivering + verifying tasks |
-| 7 | Locked Decision Compliance | ⚠️ reconciliation contradicts CONTEXT D1/D2 + PROJECT.md L1/L2 + C1 — evidence-backed but requires explicit user sign-off (W1) |
-| 8 | Scope Reduction Detection | ⚠️ R4.1 re-scoped (plan-review-convergence → execute-phase gate); R4.3 `exit_code` demoted — both evidence-backed, neither hidden, but not formally signed off (W2/W3) |
-| 9 | Verification Plan Quality | ✅ Task 5 provides automated commands (greps, dry-runs, yaml-safe_load, `test -f`) proving SC1/SC2/SC3; no typed code involved so no type-check step required |
-| 10 | Fact-check load-bearing claims | ✅ all cited line numbers/paths/schemas verified accurate against current source (details §4 I1) |
+| 1 | Requirement Coverage | ✅ R1.1-R3.4, R4.x, REQ SC4-SC7 all covered; REQUIREMENT text already reconciled to canonical+audit contract (R1.1/R1.2) and gsd-core schema (R4.1/R4.3) — no residual literal mismatch |
+| 2 | Task Completeness | ✅ 5/5 tasks have concrete files, specific actions, verify commands, done/acceptance criteria |
+| 3 | Dependency Correctness | ✅ acyclic; 11-02 `depends_on: [11-01]`; T2/3/4 explicitly gated on T1 substitution; T5 gated on T1-4; no task assumes an uncreated artifact |
+| 4 | Key Links / Wiring | ✅ find globs widened (`:727`/`:752`) + A7 grep; SC3 wired to real gsd-core consumer files; SUMMARY per-plan filename contract now deterministic (W4 from prior round fixed) |
+| 5 | Scope Sanity | ✅ 2 plans × 2-3 tasks, each 0.25-0.5 day; within the 2-3 tasks/plan target |
+| 6 | Success-Criteria Traceability | ✅ SC1/SC2/SC3 each have delivering + verifying tasks (§2) |
+| 7 | Locked Decision Compliance | ⚠️ reconciliation overrides CONTEXT D1/D2/C1/D5 + PROJECT.md locked #1 — evidence-backed and verified correct (gsd-core deterministic REVIEW path, canonical `*-PLAN-CHECK.md` consumed by revise.md, gsd-core SUMMARY schema), and now gated consistently (all-or-nothing, halt-on-decline in both plans). Residual risk is enforceability, not contradiction (W1) |
+| 8 | Scope Reduction Detection | ✅ no hidden hedging on in-scope criteria. R4.1 re-scope and R4.3 `exit_code` demotion are evidence-backed corrections of false premises, transparently flagged and sign-off-gated. SUMMARY filename is now strictly per-plan (no "可沿用" hedge) |
+| 9 | Verification Plan Quality | ✅ strong: full suite + reproduced assertion baselines (50/11/11/10/7/7/5), 3-mode dry-runs, `yaml.safe_load` sample, extract-all reference scan, direct reads of gsd-core consumers, ADR-0003 MODE-gate check (message text verified at `:261`, `:263`). No typed code changed → no type-check step required (bash syntax exercised by actually running the script) |
+| 10 | Fact-check load-bearing claims | ✅ all cited line numbers/paths/schemas/baselines re-verified accurate: `build_prompt` `:373-386`, env prefix `:375`, replaces `:380-383`, VARIANT `:213-220`, MODE gate `:259-279`, MODE case `:282`, `TARGET_DIR:225`, `PHASE:195`, DRY_RUN `:547-563`, `PROMPT_PLACEHOLDERS_LEFT:561`, `FULL_PROMPT:598`, globs `:727/:752`; `check.md:35` + `:42`, `code-review.md:40`, `execute.md:106`, `revise.md:8`; gsd-core `code-review.md:515`, `execute-phase.md:1225-1226`, `code-review-fix.md:76`, `revision-loop.md:45-47`, `templates/summary.md` (phase/plan/key-files/requirements-completed/coverage/status), `plan-review-convergence.md` (REVIEWS.md+CYCLE_SUMMARY); assertion baselines 50/11/11/10/7/7/5; `12-01-PLAN.md depends_on: []`; no `{{DEPTH}}`/`{{ITERATION}}`/`{{MAX_ITERATIONS}}`/`{{CONFIG}}` placeholders or DISPATCH_DEPTH/ITERATION/CONFIG_BLOCK refs anywhere in current prompts/script (net-new) |
 
 ---
 
@@ -71,46 +71,69 @@ No requirement has **zero** coverage. R1–R3 fully covered with concrete, grepp
 
 ### Blockers (0)
 
-None. Prior-check blockers resolved: B1 (gsd-core consumers don't read versioned filenames / custom schemas) → reconciliation + SC3 verification now reads real consumer files; B2 (find globs miss versioned files) → Task 1 step 5 + test A7.
+None. All acceptance-gate defects from prior check rounds are confirmed fixed in the current plan files:
+- `CONFIG_BLOCK_LINES` is **7** at all four sites (A6, manual verify, R3.3 row, Task 5 step 3) — matches the plan's own 7-line CONFIG_BLOCK construction.
+- Task 5 step 0.5 iterates `for phase in 1 6 7 8 9 10` (all defined in ROADMAP; phases 2-5 exist only in Milestone prose) with anchored error probe `grep -qE '^✗|FAIL:'`.
+- DISPATCH_DEPTH vocabulary is `quick|standard|deep` everywhere, matching gsd-core `code-review.md:441,444`.
+- Sign-off gate is now single-rule and consistent: both 11-01 preamble (line 41) and 11-02 Task 5 step 8 say "若不同意，返回規劃階段", all-or-nothing. The prior proceed-and-mark branch is gone.
+- REQUIREMENT R1.1/R1.2 already state "canonical + versioned audit copy" and R4.1/R4.3 carry the re-scoped/gsd-core-schema text — acceptance doc matches the deliverable.
+- Task 4 step 3 now mandates deterministic per-plan `{{PHASE}}-NN-SUMMARY.md` (matching gsd-core `execute-phase.md:186` `SUMMARY_PATH="{phase_dir}/{plan_padded}-SUMMARY.md"`), and Task 5 step 4 greps that filename spec.
 
-### Warnings (4)
+### Warnings (1)
 
-**W1 — Locked-decision reconciliation requires sign-off BEFORE execution begins, not at Task 5 step 8**
-The plan's reconciliation changes CONTEXT D1 (pure versioned filenames → canonical + audit copy), D2 (custom SUMMARY schema → gsd-core schema), PROJECT.md L1/L2, and C1 (adds 4 new substitutions despite "no new `{{VARIABLES}}`"). The evidence is strong and verified (gsd-core reads deterministic `REVIEW_PATH` at `code-review.md:515`, `REVIEW_FILE` + `status:` at `execute-phase.md:1225-1226`, `status: complete|halted`/`key-files`/`requirements-completed` in `templates/summary*.md`; `exit_code`/`key_files` appear nowhere in gsd-core). However, the sign-off is hard-gated only at Task 5 step 8 (the CONTEXT/ADR **write-back**), while the reconciliation itself is applied unconditionally in Tasks 2/3/4. If the user declines sign-off mid-execution, the output contracts are already changed.
-- *fix_hint*: Obtain explicit user sign-off on the reconciliation as part of plan approval, BEFORE starting Tasks 2/3/4 (the plan's own 11-01 "需簽核風險" section says 執行前需使用者簽核 — make that a hard execution gate, and record the approval in SUMMARY.md).
+**W1 — The locked-decision reconciliation gate is a preamble instruction, not an enforceable checkpoint in the plan**
 
-**W2 — R4.1 re-scoping not formally closed in requirement traceability**
-R4.1 as written ("REVIEW.md consumable by plan-review-convergence") is re-scoped to "execute-phase gate + code-review workflow" because `plan-review-convergence.md` actually consumes `${padded_phase}-REVIEWS.md` (plural, line 346) + `CYCLE_SUMMARY` (line 493) — verified correct. But the traceability row for R4.1 does not state the re-scope; the REQUIREMENT record will silently diverge.
-- *fix_hint*: In the R4.1 traceability row (11-02 T5 §Acceptance), state explicitly "R4.1 re-scoped to execute-phase gate + code-review workflow; plan-review-convergence out (reads REVIEWS.md plural)" and fold into the W1 sign-off.
+Tasks 1-4 unconditionally implement the reconciliation that overrides LOCKED CONTEXT D1/D2/C1, D5 re-interpretation, and PROJECT.md locked #1 (canonical+audit output filenames, gsd-core SUMMARY schema, 4 new `{{VARIABLES}}`, Phases 1-10 adopting new prompts). Every override is verified correct against real gsd-core consumers (`execute-phase.md:1225-1226` deterministic REVIEW path, `revise.md:8` canonical `*-PLAN-CHECK.md` consumption, `templates/summary.md` schema), so this is not a contradiction defect — but the gate lives only in the 11-01 preamble prose. An autonomous executor that starts at Task 1 (or a multi-plan wave runner) never hits an executable sign-off check; the plan's own `execute.md` decision tree already recognizes `[PLAN-GATE: ...]` markers, so the mechanism to make it enforceable exists and is unused. Additionally, the sign-off is the plan's own precondition ("未簽核則 SC3 無法達成", 11-01 line 270), so a skipped gate silently ships unapproved LOCKED-decision overrides.
+- *fix_hint*: Add a `[PLAN-GATE: D1/D2/C1/D5 reconciliation sign-off]` marker at the top of both plans' task lists (or an explicit Task 0/step 0.25 in 11-01 Task 1) that halts execution until the user confirms, and record the sign-off evidence in the 11-01 SUMMARY.md before any Task 1-4 work. Keep the current all-or-nothing wording as the decision rule.
 
-**W3 — R4.3 `exit_code` demoted to optional without traceability note**
-R4.3 requires SUMMARY.md frontmatter with `status`, `exit_code`, `key_files`. The plan adopts gsd-core schema (`status`/`key-files`/`requirements-completed`) and demotes `exit_code`/`timestamp_*` to a comment ("選用附加欄位(gsd-core 忽略)"). Evidence-backed (gsd-core templates read none of these), but the R4.3 traceability row doesn't flag the deviation.
-- *fix_hint*: Either keep `exit_code:` as an actual (optional) field in the prompt's frontmatter spec so the literal requirement is satisfied (gsd-core ignores it harmlessly), or add an explicit "exit_code made optional" note to the R4.3 traceability row + sign-off.
+### Info (10)
 
-**W4 — SC6 verification is partial: only the 4 whitelisted references are resolved**
-Task 5 step 7 validates that `revision-loop`/`thinking-models-verification`/`thinking-models-execution`/`verification-patterns` exist on disk and are cited somewhere in `prompts/*.md`. SC6 requires "no prompt refers to undefined gsd-core paths; all references resolve." A prompt that accidentally cites a 5th non-existent `~/.claude/gsd-core/...` path would pass step 7.
-- *fix_hint*: Add a scan that extracts every `~/.claude/gsd-core/[^ )`]+` path from `prompts/check.md`, `code-review.md`, `execute.md` and `test -f` each, e.g. `grep -hoE '~/.claude/gsd-core/[^ )`]+' prompts/check.md prompts/code-review.md prompts/execute.md | sort -u | while read p; do test -f "$p" || echo "ENOENT: $p"; done`.
+**I1 — "基準 = 目前 HEAD c275123" label (11-01 line 53) is stale; current HEAD is 9b9fea2**
+9b9fea2 is docs-only ("integrate gsd-dispatch into project documentation"), so `scripts/gsd-dispatch.sh` is byte-identical to c275123 and every cited line number remains accurate against the working tree. Cosmetic.
+- *fix_hint*: Refresh the label when committing the plans.
 
-### Info (4)
+**I2 — `## Issues` vs existing `## 4. Issues` heading collision in check.md**
+check.md:42 already contains `## 4. Issues (Blockers / Warnings / Info…)`. Task 2 step 5 adds a bare `## Issues` heading + YAML block per the revision-loop contract. gsd-core parses the checker **return message's** YAML block (`revision-loop.md:45-47`), so the in-file collision is a prompt-clarity concern, not a code defect — but a sloppy agent could emit the YAML under the wrong heading.
+- *fix_hint*: In Task 5, run the revision-loop parse logic against a sample PLAN-CHECK containing both headings to confirm the `## Issues` YAML block is extracted from the return message.
 
-**I1 — Line-number citations off by 1-3 (cosmetic)**
-Verified against current source: `build_prompt()` :373-386 ✅, placeholders :380-383 ✅, DRY_RUN block :547-563 ✅ (`DRY_RUN: MODE=` :556, `PROMPT_PLACEHOLDERS_LEFT` :561), `FULL_PROMPT` :598 ✅, VARIANT :213-220 ✅, DISPATCH_LOG_LEVEL :240-248 ✅, DISPATCH_IDLE_TIMEOUT :249-254 ✅, MODE enforcement ~:258-281 + default :279 + case :282 ✅, PROJECT_DIR :221 ✅, TARGET_DIR :225 ✅, PHASE :195 ✅, `prompts/check.md:35` / `code-review.md:40` / `execute.md:106` ✅, gsd-core `code-review.md:515` ✅, `execute-phase.md:1225-1226` ✅, revision-loop contract ~:46-52 ✅, assertion baselines 50/11/11/10/7/7/5 ✅ (match exactly), `12-01-PLAN.md` `depends_on: []` ✅, CONFIG_BLOCK_LINES=7 ✅ (7 fields). Only `:727`/`:752` find glob citations are off (actual find lines :728 / :755) — the patterns themselves are correct.
-- *fix_hint*: Update `:727`→`:728`, `:752`→`:755` in 11-01 Task 1 for precision.
+**I3 — build_prompt env mapping (DISPATCH_* → DEPTH/ITERATION/MAX_ITERATIONS/CONFIG_BLOCK) implied, not shown**
+Task 1 step 3 says to add the four vars to the env list at `:375` and shows the `.replace()` lines, but not the exact env-assignment line. CONFIG_BLOCK contains embedded newlines; if the executor wires it into the python env prefix without quoting, the block's newlines break substitution.
+- *fix_hint*: Add the one-line env mapping (`DEPTH="$DISPATCH_DEPTH" ITERATION="$DISPATCH_ITERATION" MAX_ITERATIONS="$DISPATCH_MAX_ITERATIONS" CONFIG_BLOCK="$CONFIG_BLOCK" \`) to the snippet, with the quoting note.
 
-**I2 — check.md will contain both `## 4. Issues` and `## Issues` headings**
-Existing template has `## 4. Issues (Blockers / Warnings / Info...)` (:42); Task 2 step 5 adds a `## Issues` heading + YAML block. gsd-core parses the YAML block after the `## Issues` heading (revision-loop.md:46; plan-phase.md:1156 counts BLOCKER+WARNING in the YAML). `grep '## Issues'` won't false-match `## 4. Issues`, but confirm the downstream parse targets the exact heading/YAML block.
-- *fix_hint*: During Task 5, run the actual revision-loop parse snippet from `plan-phase.md:1156` against a sample PLAN-CHECK to confirm the YAML block is extracted, not the human-readable section.
+**I4 — PyYAML dependency for Task 5 step 6 not declared as a precondition**
+`python3 -c "import yaml,…"` requires PyYAML (verified installed on this machine), but the plan does not list it as an execution prerequisite.
+- *fix_hint*: Add a precondition check at Task 5 step 0 (`python3 -c 'import yaml'`), fail fast with a HINT if missing.
 
-**I3 — SC4 iteration sentence not directly grepped**
-Task 2 verify greps frontmatter keys `iteration:`/`max_iterations:` but not the sentence "這是本次檢查的 iteration {{ITERATION}} of max {{MAX_ITERATIONS}}". SC4 ("PLAN-CHECK references iteration N of max 3 pattern") is covered indirectly.
-- *fix_hint*: Add `grep -q 'iteration {{ITERATION}} of max {{MAX_ITERATIONS}}' prompts/check.md` (and the code-review variant) to make SC4 airtight.
+**I5 — SC6 extract-all regex can capture trailing CJK punctuation**
+Task 5 step 7's `grep -hoE '~/.claude/gsd-core/[^ )`]+'` excludes space/`)`/backtick but not `。`/`，`/`；`. A reference written without a trailing space/backtick would produce a bogus path and a false `MISSING` failure.
+- *fix_hint*: Widen the exclusion set to `[^ )`。，；]+`.
 
-**I4 — `{{CONFIG}}` block is inert in check.md/code-review.md**
-Task 1 substitutes `{{CONFIG}}`, but only execute.md references it (T4 step 3); check/code-review consume individual placeholders (`{{DEPTH}}`/`{{ITERATION}}`/`{{MAX_ITERATIONS}}`). Functionally the config reaches agents (same values), so SC2/SC3 are unaffected — but R3.3's wording ("pass {{CONFIG}} block to prompts") is only literally true for execute.
-- *fix_hint*: Optionally have check.md/code-review.md reference `{{CONFIG}}` (e.g., in a "本次派工配置" line) for uniformity.
+**I6 — Zero-padding gap for single-digit phases (pre-existing)**
+gsd-core resolves REVIEW via `PADDED=$(printf "%02d" …)` (`execute-phase.md:1224`) while prompts use unpadded `{{PHASE}}-REVIEW.md`. For Phase 11 the values coincide, so SC3 is unaffected; a future single-digit re-dispatch would write `1-REVIEW.md` where gsd-core looks for `01-REVIEW.md`.
+- *fix_hint*: Note in DEVELOPMENT-WORKFLOW.md (Task 4 step 4) that canonical REVIEW/SUMMARY filenames rely on 2-digit phase numbers matching gsd-core's zero-padded resolution.
+
+**I7 — Task 4 background over-attributes `requirements-completed`/`coverage` to all summary templates**
+`grep -l requirements-completed ~/.claude/gsd-core/templates/summary*.md` matches only `summary.md` (the full template); `summary-minimal.md`/`summary-standard.md`/`summary-complex.md` define `status:`/`key-files` but not `requirements-completed` (though all four document `status: complete|halted`, e.g. `summary.md:175`). Task 5 step 4 correctly greps `templates/summary.md` specifically, so verification is unaffected — the background sentence is merely overbroad.
+- *fix_hint*: Qualify the background to "`templates/summary.md`（主模板）".
+
+**I8 — Stale cross-references to "11-PLAN-CHECK.md B1/B2" in 11-01 preamble and 11-02 §Dependency**
+These cite the prior check's finding numbers; the check file has been regenerated, so the numbering no longer matches. Cosmetic — the substantive claims (gsd-core deterministic REVIEW/SUMMARY paths, revision-loop `## Issues` contract) are verified correct.
+- *fix_hint*: None required (references are descriptive, not load-bearing).
+
+**I9 — Stale `11-SUMMARY.md` is a pre-plan artifact and will NOT be overwritten by the per-plan SUMMARY naming**
+The existing `11-SUMMARY.md` records a 2026-09-02 aborted execute attempt ("⛔ BLOCKED — HUMAN CHECKPOINT (phase not yet planned)"). Task 4 step 3 mandates `11-01-SUMMARY.md`/`11-02-SUMMARY.md`, so the stale file lingers under a different name and could confuse later readers (though the dispatcher's `*-SUMMARY.md` glob sorts `11-01-SUMMARY.md` first, so the军師 sees the real one). Its presence should not be mistaken for Phase 11 having been executed.
+- *fix_hint*: Add a housekeeping step (or note in Task 4 step 3) to delete/archive the stale `11-SUMMARY.md` during execution.
+
+**I10 — ROADMAP SC1 "所有 prompts 有 YAML frontmatter" is delivered for 3 of 8 prompts**
+The 改動清單 enumerates exactly check/code-review/execute + gsd-dispatch.sh, and the plan's 期末狀態 documents the scoping interpretation (plan/revise/research/pattern-map → Phase 13; code-fixer/verify → Phase 12). This is sound and consistent with the ground truth, but the ROADMAP checkbox reads "所有 prompts" — a future reader could misread SC1 as 8/8 coverage.
+- *fix_hint*: Record the 3-of-8 scoping interpretation in the SUMMARY.md (and optionally annotate the ROADMAP checkbox).
 
 ---
 
 ## 5. Recommendation
 
-**APPROVE with mandatory gates.** The prior check's two blockers (B1 gsd-core consumption, B2 find globs) are fully resolved: output contracts now match verified gsd-core consumers (deterministic REVIEW path, `status:` gate, gsd-core SUMMARY schema, revision-loop `## Issues` YAML contract), and SC3 verification reads the actual consumer files rather than self-written strings. All cited line numbers, schemas, and assertion baselines were independently verified accurate against the current source. The four warnings are process/verification-completeness items, not technical defects — the most important (W1) requires explicit user sign-off on the D1/D2/L1/L2 reconciliation **before** Tasks 2/3/4 execute; the plan already requests this but gates it at Task 5 step 8 instead of the start of execution. W4 (SC6 partial scan) is a cheap grep to add. No blocker found.
+**VERIFIED — ready to execute, pending one explicit user sign-off.** The plan is fundamentally sound. Every prior acceptance-gate defect is confirmed fixed in the current revision: `CONFIG_BLOCK_LINES=7` (verified against the 7-line block), the phase-1-10 regression loop iterates only ROADMAP-defined phases (1, 6-10) with anchored error detection, the DISPATCH_DEPTH vocabulary matches gsd-core (`quick|standard|deep`), the sign-off gate is single-rule and all-or-nothing across both plans, REQUIREMENT R1.1/R1.2/R4.1/R4.3 are pre-reconciled to the deliverable, and the SUMMARY filename contract is now deterministic per-plan. Every REQUIREMENT R1-R4 and REQ SC4-SC7 has a concrete covering task with an executable verify; ROADMAP SC1/SC2/SC3 each have a delivering task and an automated verifying task whose assertions were verified against current source; dependencies are acyclic and correctly ordered; and all load-bearing citations (line numbers in `gsd-dispatch.sh`, `prompts/*.md`, and real gsd-core consumers `code-review.md:515`, `execute-phase.md:1225-1226`, `code-review-fix.md:76`, `revision-loop.md:45-47`, `templates/summary.md`, `plan-review-convergence.md`; assertion baselines 50/11/11/10/7/7/5; `12-01 depends_on: []`) were re-verified accurate.
+
+Before execution, resolve W1: make the D1/D2/C1/D5-reconciliation sign-off an enforceable `[PLAN-GATE]` checkpoint (or explicit Task 0) so an autonomous executor cannot skip it, and record the signed-off decision in 11-01's SUMMARY.md. Without the sign-off, the LOCKED-decision overrides that SC3 depends on are unapproved and the plan's own preamble forbids execution.
+
+**Summary: 0 blockers, 1 warning (sign-off gate not an enforceable checkpoint), 10 info. All prior blockers and warnings (CONFIG_BLOCK_LINES, phase-2-5 loop, shallow→quick, sign-off contradiction, REQUIREMENT mismatch, D5 approval, SUMMARY filename hedge) confirmed fixed in the current revision; all gsd-core citations re-verified accurate. Plans verified. Ready to execute.**
