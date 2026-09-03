@@ -120,6 +120,18 @@ else
   fail "config-block-8: iteration auto-inference failed: $(printf '%s\n' "$OUT_A8" | grep '^DRY_RUN: ITERATION=' | tr '\n' ' ')"
 fi
 
+# --- A9: single-digit phase (3) with zero-padded dir (03-*) → inference works ---
+mkdir -p "$FIX/.planning/phases/03-single-digit-test"
+cat > "$FIX/.planning/phases/03-single-digit-test/03-REVIEW-2.md" <<'EOF'
+# Phase 3 Code Review
+EOF
+OUT_A9="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR MODE=code-review DISPATCH_DRY_RUN=1 bash "$SCRIPT" 3 2>&1)"
+if printf '%s\n' "$OUT_A9" | grep -q '^DRY_RUN: ITERATION=3$'; then
+  pass "config-block-9: single-digit phase 3 with 03-REVIEW-2.md → ITERATION=3 auto-inferred"
+else
+  fail "config-block-9: single-digit inference failed: $(printf '%s\n' "$OUT_A9" | grep '^DRY_RUN: ITERATION=' | tr '\n' ' ')"
+fi
+
 echo ""
 echo "Results: $PASS_COUNT passed, $FAIL_COUNT failed"
 [[ $FAIL_COUNT -eq 0 ]]

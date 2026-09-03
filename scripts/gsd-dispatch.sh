@@ -231,10 +231,13 @@ case "$DISPATCH_DEPTH" in
     exit 1
     ;;
 esac
-if [[ -n "${DISPATCH_ITERATION:-}" ]] && ! echo "$DISPATCH_ITERATION" | grep -Eq '^[1-9][0-9]*$'; then
-  echo "✗ DISPATCH_ITERATION 必須是正整數(第 N 輪 check/review，最小 1),得到: $DISPATCH_ITERATION"
-  echo "HINT: 未設定時自動取 phase 目錄最高版本化輸出 +1(預設 1)"
-  exit 1
+# DISPATCH_ITERATION 驗證只在 check/code-review 時有意義(revision-loop 控制)
+if [[ "$MODE" =~ ^(check|code-review)$ ]]; then
+  if [[ -n "${DISPATCH_ITERATION:-}" ]] && ! echo "$DISPATCH_ITERATION" | grep -Eq '^[1-9][0-9]*$'; then
+    echo "✗ DISPATCH_ITERATION 必須是正整數(第 N 輪 check/review，最小 1),得到: $DISPATCH_ITERATION"
+    echo "HINT: 未設定時自動取 phase 目錄最高版本化輸出 +1(預設 1)"
+    exit 1
+  fi
 fi
 DISPATCH_MAX_ITERATIONS="${DISPATCH_MAX_ITERATIONS:-3}"
 if ! echo "$DISPATCH_MAX_ITERATIONS" | grep -Eq '^[1-9][0-9]*$'; then

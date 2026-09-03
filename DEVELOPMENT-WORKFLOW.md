@@ -453,7 +453,7 @@ gsd-test --workflow booking-e2e.workflow.yml
 - **code-review** → `{{PHASE}}-REVIEW.md`（canonical,gsd-core 以 `printf "%02d"` 零填充後用確定性路徑 `REVIEW_FILE="${PHASE_DIR}/${PADDED}-REVIEW.md"` 讀取,並解析 `status:` gate）+ `{{PHASE}}-REVIEW-{{ITERATION}}.md`（審計副本）。
 - **execute** → per-plan `{{PHASE}}-{{PLAN}}-SUMMARY.md`;frontmatter 採 gsd-core schema（`status: complete|halted`/`key-files`/`requirements-completed`(REQUIRED)/可選 `coverage`）。
 
-**注意**: prompts 內對 gsd-core 的引用一律用絕對路徑 `~/.claude/gsd-core/...`（revision-loop、thinking-models-verification、thinking-models-execution、verification-patterns）。canonical REVIEW/SUMMARY 檔名依 phase 號解析——`gsd-dispatch.sh` 的 `build_prompt()` 自動零填充 `{{PHASE}}`（`printf "%02d"`），故 canonical 檔名對所有 phase（1-9 及 10+）都採零填充格式（e.g. `03-REVIEW.md`、`11-REVIEW.md`），與 gsd-core 的 PADDED 解析相符。
+**注意**: prompts 內對 gsd-core 的引用一律用絕對路徑 `~/.claude/gsd-core/...`（revision-loop、thinking-models-verification、thinking-models-execution、verification-patterns）。canonical REVIEW/SUMMARY 檔名依 phase 號解析——`gsd-dispatch.sh` 的 `build_prompt()` 自動零填充 `{{PHASE}}`（`printf "%02d"`），故 canonical 檔名對所有 phase（1-9 及 10+）都採零填充格式（e.g. `03-REVIEW.md`、`11-REVIEW.md`），與 gsd-core 的 PADDED 解析相符。此填充也影響 `check.md` 的輸出檔名和 `code-review.md` 的 commit-search fallback；Agent 因此會看到所有輸出都採零填充格式（Phase 3 → `03-REVIEW.md`、`03-PLAN-CHECK.md` 等），需確保 commit message 搜尋同時涵蓋零填充和未填充的形式。
 
 ---
 
