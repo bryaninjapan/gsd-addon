@@ -63,19 +63,22 @@ Systematically align all派工 prompts with gsd-core standards. This is a multi-
 - No frontmatter requirement
 - No reference to revision-loop or thinking-models
 
-**Changes needed:**
-1. Add frontmatter block (YAML):
+**Changes needed (as implemented in Phase 11, reconciled with gsd-core consumers):**
+1. Add frontmatter block (YAML), with iteration tracking:
    ```yaml
    status: issues_found | verification_passed
    blockers: N
    warnings: M
    info: K
+   iteration: {{ITERATION}}
+   max_iterations: {{MAX_ITERATIONS}}
    ```
 2. Reference revision-loop.md pattern:
-   - "This is iteration {{ITERATION}} of max 3"
-   - "If blockers remain and iteration < 3, plan will be revised and re-checked"
+   - "This is check iteration {{ITERATION}} of max {{MAX_ITERATIONS}}"
+   - "If blockers remain and iteration < {{MAX_ITERATIONS}}, plan will be revised and re-checked"
 3. Import thinking-models-verification.md guidance
-4. Output filename: `{{PHASE}}-PLAN-CHECK-{{ITERATION}}.md` (with version)
+4. Output: canonical `{{PHASE}}-PLAN-CHECK.md` (primary artifact read by gsd-core revision-loop / dispatcher) + identical versioned audit copy `{{PHASE}}-PLAN-CHECK-{{ITERATION}}.md`
+5. Return message must end with a `## Issues` heading + YAML block (dimension/severity/finding/affected_field/suggested_fix) per gsd-core `references/revision-loop.md` contract
 
 **gsd-core references:**
 - gsd-core/references/revision-loop.md
@@ -89,8 +92,8 @@ Systematically align all派工 prompts with gsd-core standards. This is a multi-
 - No depth configuration
 - No thinking-models reference
 
-**Changes needed:**
-1. Add frontmatter requirement:
+**Changes needed (as implemented in Phase 11, reconciled with gsd-core consumers):**
+1. Add frontmatter requirement, with iteration tracking:
    ```yaml
    status: clean | issues_found
    files_reviewed: N
@@ -99,13 +102,16 @@ Systematically align all派工 prompts with gsd-core standards. This is a multi-
    medium: M
    low: L
    total: C+H+M+L
+   iteration: {{ITERATION}}
+   max_iterations: {{MAX_ITERATIONS}}
    ```
-2. Accept `{{DEPTH}}` parameter (shallow/standard/deep)
-3. Reference thinking-models-verification.md
-4. Output filename: `{{PHASE}}-REVIEW-{{ITERATION}}.md`
+2. Accept `{{DEPTH}}` parameter (quick/standard/deep)
+3. Reference thinking-models-verification.md + verification-patterns.md
+4. Output: canonical `{{PHASE}}-REVIEW.md` (primary artifact — gsd-core reads this via deterministic `REVIEW_FILE="${PHASE_DIR}/${PADDED}-REVIEW.md"` + `status:` gate in execute-phase/code-review) + identical versioned audit copy `{{PHASE}}-REVIEW-{{ITERATION}}.md`
 
 **gsd-core references:**
 - gsd-core/workflows/code-review.md (lines ~594-612)
+- gsd-core/workflows/execute-phase.md (REVIEW_FILE deterministic path + status gate)
 - gsd-core/references/thinking-models-verification.md
 - gsd-core/references/verification-patterns.md
 
@@ -115,19 +121,30 @@ Systematically align all派工 prompts with gsd-core standards. This is a multi-
 - No thinking-models-execution reference
 - No artifact spec
 
-**Changes needed:**
-1. Specify SUMMARY.md frontmatter (gsd-core expects):
+**Changes needed (as implemented in Phase 11, reconciled with gsd-core templates/summary.md):**
+1. Specify SUMMARY.md frontmatter using the actual gsd-core schema (`~/.claude/gsd-core/templates/summary.md`):
    ```yaml
-   status: completed | blocked | interrupted
-   exit_code: 0 | N
-   key_files:
+   phase: <phase-slug>
+   plan: <NN> 或 combined
+   status: complete | halted
+   key-files:
      created: [list]
      modified: [list]
-   timestamp_start: ISO8601
-   timestamp_end: ISO8601
+   requirements-completed: [plan frontmatter 的所有 REQ-ID]   # REQUIRED
+   coverage:   # 可選;驅動 verify-work 的確定性 UAT 路由
+     - id: <D-ID>
+       description: <human-readable description>
+       requirement: <REQ-ID>
+       verification:
+         - kind: unit | integration | e2e | manual_procedural | other
+           ref: <test path 或 command invocation>
+           status: pass | fail | unknown
+       human_judgment: false   # REQUIRED boolean
    ```
-2. Reference thinking-models-execution.md guidance
-3. Document artifact output format
+   - `status: completed|blocked|interrupted`、`key_files`（底線）是**自創 schema,gsd-core 不讀**——已廢棄
+   - `exit_code`/`timestamp_start`/`timestamp_end` 保留為非衝突的選用附加欄位（gsd-core 忽略未讀欄位）
+2. Reference thinking-models-execution.md
+ 3. Per-plan artifact: `{{PHASE}}-NN-SUMMARY.md`（gsd-core `{phase}-{plan}-SUMMARY.md` 慣例）,不用單一 `{{PHASE}}-SUMMARY.md`
 
 **gsd-core references:**
 - gsd-core/workflows/execute-phase.md

@@ -13,9 +13,9 @@ Phase 11 implements **Phase 2 (High-Impact Alignment)** of ADR-0002, aligning gs
 ## Functional Requirements
 
 ### R1: Prompt Output Format Alignment
-- **R1.1** prompts/check.md must output versioned PLAN-CHECK-{{ITERATION}}.md files (not single PLAN-CHECK.md)
-- **R1.2** prompts/code-review.md must output versioned REVIEW-{{ITERATION}}.md files
-- **R1.3** prompts/execute.md must output SUMMARY.md with gsd-core-compliant frontmatter
+- **R1.1** prompts/check.md must output canonical `{{PHASE}}-PLAN-CHECK.md` (primary artifact for gsd-core) + versioned audit copy `PLAN-CHECK-{{ITERATION}}.md`; with YAML frontmatter (status/severity/count)
+- **R1.2** prompts/code-review.md must output canonical `{{PHASE}}-REVIEW.md` (primary artifact for gsd-core) + versioned audit copy `REVIEW-{{ITERATION}}.md`; with YAML frontmatter (status/severity/count)
+- **R1.3** prompts/execute.md must output SUMMARY.md with gsd-core-compliant frontmatter (status: complete|halted, key-files, requirements-completed, optional coverage)
 - **R1.4** All three prompts must include YAML frontmatter with status/severity fields
 
 ### R2: gsd-core Reference Integration
@@ -25,15 +25,15 @@ Phase 11 implements **Phase 2 (High-Impact Alignment)** of ADR-0002, aligning gs
 - **R2.4** All prompts must use {{ITERATION}} and {{MAX_ITERATIONS}} variables from gsd-dispatch.sh
 
 ### R3: Dispatch Configuration Passing
-- **R3.1** gsd-dispatch.sh must accept and validate DISPATCH_DEPTH (shallow/standard/deep)
+- **R3.1** gsd-dispatch.sh must accept and validate DISPATCH_DEPTH (quick/standard/deep)
 - **R3.2** gsd-dispatch.sh must track ITERATION count and pass to prompts via {{ITERATION}} substitution
 - **R3.3** gsd-dispatch.sh must pass {{CONFIG}} block containing depth, iteration, max_iterations to prompts
 - **R3.4** dispatch must handle {{DEPTH}}, {{ITERATION}}, {{MAX_ITERATIONS}} substitutions in build_prompt()
 
 ### R4: gsd-core Workflow Compatibility
-- **R4.1** REVIEW.md output must be consumable by plan-review-convergence workflow
-- **R4.2** PLAN-CHECK.md must feed revision-loop framework (check-revise-escalate pattern)
-- **R4.3** SUMMARY.md must include frontmatter with status, exit_code, key_files for gsd-core verification
+- **R4.1** REVIEW.md must be consumable by gsd-core workflows: execute-phase gate (status: clean|issues_found) and code-review workflow (deterministic path); plan-review-convergence consumes REVIEWS.md (plural, cross-AI consensus) + CYCLE_SUMMARY, not single REVIEW.md
+- **R4.2** PLAN-CHECK.md must feed revision-loop framework (check-revise-escalate pattern): `## Issues` + YAML block with dimension/severity/finding/affected_field/suggested_fix
+- **R4.3** SUMMARY.md must include gsd-core schema frontmatter: status (complete|halted), key-files, requirements-completed (REQUIRED), coverage (optional); exit_code/timestamp_* are optional fields ignored by gsd-core
 
 ## Success Criteria
 
