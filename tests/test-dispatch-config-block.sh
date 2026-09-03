@@ -85,10 +85,12 @@ OUT_A5a="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=abc 
 RC_A5a=$?
 OUT_A5b="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_MAX_ITERATIONS=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
 RC_A5b=$?
-if [[ $RC_A5a -ne 0 ]] && [[ $RC_A5b -ne 0 ]]; then
-  pass "config-block-5: DISPATCH_ITERATION=abc and DISPATCH_MAX_ITERATIONS=0 rejected"
+OUT_A5c="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
+RC_A5c=$?
+if [[ $RC_A5a -ne 0 ]] && [[ $RC_A5b -ne 0 ]] && [[ $RC_A5c -ne 0 ]]; then
+  pass "config-block-5: DISPATCH_ITERATION=abc/0 and DISPATCH_MAX_ITERATIONS=0 rejected"
 else
-  fail "config-block-5: iteration/max_iterations validation failed (rc_a=$RC_A5a rc_b=$RC_A5b)"
+  fail "config-block-5: iteration/max_iterations validation failed (rc_a=$RC_A5a rc_b=$RC_A5b rc_c=$RC_A5c)"
 fi
 
 # --- A6: CONFIG_BLOCK_LINES=7 and PROMPT_PLACEHOLDERS_LEFT=0 ---

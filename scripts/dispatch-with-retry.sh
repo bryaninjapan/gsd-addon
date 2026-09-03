@@ -65,7 +65,7 @@ _is_non_retryable() {
     return 0
   fi
   # log 含參數錯誤或權限錯誤關鍵字 → 不重試
-  if grep -Eq 'permission denied|✗ MODE 必須是|✗ VARIANT 必須是|✗ 找不到 prompt 範本|✗ FAIL: TARGET_DIR not found|用法:' "$logfile"; then
+  if grep -Eq 'permission denied|✗ MODE 必須是|✗ FAIL: MODE 環境變數未設置|✗ VARIANT 必須是|✗ 找不到 prompt 範本|✗ FAIL: TARGET_DIR not found|用法:' "$logfile"; then
     return 0
   fi
   # 其餘(含 err_xxxxxxxx 伺服器錯誤、curl failed、network)→ 重試

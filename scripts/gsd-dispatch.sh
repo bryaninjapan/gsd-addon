@@ -303,9 +303,18 @@ MODE="${MODE:-execute}"
 
 # R3.2:未顯式設定時,從 phase 目錄既有版本化輸出推斷下一輪(無則 1)——僅限 check/code-review modes
 if [[ -z "${DISPATCH_ITERATION:-}" ]] && [[ "$MODE" =~ ^(check|code-review)$ ]]; then
-  DISPATCH_ITERATION="$(find "${TARGET_DIR}/.planning/phases" -path "*/${PHASE}-*" \
-    \( -name '*-PLAN-CHECK-[0-9]*.md' -o -name '*-REVIEW-[0-9]*.md' \) 2>/dev/null \
-    | grep -oE '(PLAN-CHECK|REVIEW)-[0-9]+\.md$' | grep -oE '[0-9]+' | sort -n | tail -1 || true)"
+  # Use zero-padded phase to match dir naming (e.g., 03-dispatch-source-install-drift)
+  PADDED_PHASE=$(printf "%02d" "$PHASE" 2>/dev/null || echo "$PHASE")
+  # Scope glob to current mode's artifact type (PLAN-CHECK for check, REVIEW for code-review)
+  if [[ "$MODE" == "check" ]]; then
+    DISPATCH_ITERATION="$(find "${TARGET_DIR}/.planning/phases" -path "*/${PADDED_PHASE}-*" \
+      -name '*-PLAN-CHECK-[0-9]*.md' 2>/dev/null \
+      | grep -oE 'PLAN-CHECK-[0-9]+\.md$' | grep -oE '[0-9]+' | sort -n | tail -1 || true)"
+  elif [[ "$MODE" == "code-review" ]]; then
+    DISPATCH_ITERATION="$(find "${TARGET_DIR}/.planning/phases" -path "*/${PADDED_PHASE}-*" \
+      -name '*-REVIEW-[0-9]*.md' 2>/dev/null \
+      | grep -oE 'REVIEW-[0-9]+\.md$' | grep -oE '[0-9]+' | sort -n | tail -1 || true)"
+  fi
   DISPATCH_ITERATION="${DISPATCH_ITERATION:-0}"
   DISPATCH_ITERATION=$((DISPATCH_ITERATION + 1))
 elif [[ -z "${DISPATCH_ITERATION:-}" ]]; then

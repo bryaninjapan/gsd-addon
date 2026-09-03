@@ -22,7 +22,7 @@ Phase section from ROADMAP.md:
 
 Determine the commit range to review:
 - If a SUMMARY.md states an explicit commit range, use exactly that range (`git diff <range>`, `git log --oneline <range>`).
-- Otherwise, use `git log` to find commits whose message references this phase (e.g. task IDs like "{{PHASE}}-C1", "(Phase {{PHASE}})", or the phase's requirement IDs from ROADMAP.md) and treat the earliest-to-latest of those as the range.
+- Otherwise, use `git log` to find commits whose message references this phase (e.g. task IDs like "{{PHASE}}-C1" / zero-padded equivalents, "(Phase {{PHASE}})" / "(Phase 0{{PHASE}})", or the phase's requirement IDs from ROADMAP.md) and treat the earliest-to-latest of those as the range.
 - If neither yields a clear range, review the files listed in the PLAN.md's tasks as currently checked into the repo (working tree state), and say explicitly in your report that no commit range could be determined.
 
 Review these dimensions on every changed file in range:
