@@ -1,9 +1,9 @@
 # GSD Addon — 路線圖
 
-**Roadmap Version**: 1.5  
-**Total Phases**: 17  
+**Roadmap Version**: 1.6  
+**Total Phases**: 18  
 **Total Milestones**: 4  
-**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11-13: 🔄 Dispatch Prompts Alignment | Phase 14: ⏸️ Paused)
+**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11-13: 🔄 Dispatch Prompts Alignment | Phase 14: ⏸️ Paused) | Phase 17: ✅ Hermes 集成完成 | Phase 18: 📋 Dispatch Script Split（待執行）
 
 ---
 
@@ -643,36 +643,92 @@ Plans:
 
 ## Phase 17: Hermes 工作流集成
 
-**目標**: 集成 Hermes 分佈式工作流引擎
+**目標**: 集成 Hermes local agent runtime，支援 `RUNTIME=hermes` opt-in 派工
 
-**時間**: 2026-11-05 ~ 2026-12-05（1 個月）
+**時間**: 2026-09-03 ~ 2026-09-04（實際 2 天，早於原計畫）
+
+**狀態**: ✅ 完成（Phase 17 核心集成完成 + 3 bugs 修復）
+
+### 成果
+
+- ✅ `scripts/dispatch/hermes.cjs` 實現（Node.js 適配層）
+- ✅ `scripts/gsd-dispatch.sh` 加入 `RUNTIME=hermes` 分岔
+- ✅ `workflows/` 目錄（runtime-agnostic 工作流模板）
+- ✅ `machines.sh` scaffold（多機器派工基礎）
+- ✅ 首次真實 dispatch 測試（3 bugs 發現並修復）
+  - Bug 1: Model 格式不兼容（opencode `provider/model` vs hermes bare name）
+  - Bug 2: session_id 在 stderr，stdio 設定錯誤導致捕獲失敗
+  - Bug 3: idle watcher 在 hermes `--quiet` 模式下誤殺進程
+
+### 學習：架構局限
+
+首次真實 dispatch 後確認：**一腳本服務兩 runtime 是根本架構問題**。
+每個行為差異都產生 bug（model 格式、stdout 輸出模式、session ID 格式、idle watcher 適用性）。
+此問題觸發 Phase 18 重構決策。見 `17-DISPATCH-REFACTOR-DECISION.md`。
+
+---
+
+## Phase 18: Dispatch Script Split
+
+**目標**: 拆分 `gsd-dispatch.sh` 為 `gsd-dispatch-opencode.sh` + `gsd-dispatch-hermes.sh`
+
+**背景**: Phase 17 真實 dispatch 測試後確認，OpenCode 和 Hermes 的行為模型根本不同，強行共用一個腳本是持續 bug 的根源（見 `17-DISPATCH-REFACTOR-DECISION.md` 和 `17-REFACTOR-ANALYSIS.md`）。
+
+**狀態**: 📋 待執行（Phase 17 文件完成後開始）
+
+**時間**: 2026-09-04 ~ 2026-09-06（預估 2-3 天）
 
 ### 任務清單
 
-#### 13.1 Hermes 集成
+#### 18.1 建立 gsd-dispatch-hermes.sh
 
-- [ ] 研究 Hermes 工作流語言
-- [ ] 實現 `scripts/dispatch/hermes.cjs`
-- [ ] 支持複雜工作流（條件、平行、重試）
+- [ ] 以 `~/.hermes/scripts/hermes-check` 模式為基礎（88 行純 bash）
+- [ ] 直接呼叫 `hermes chat`，不經 Node.js 適配層
+- [ ] 移除 idle watcher、heartbeat、tee LOG_FILE
+- [ ] 從 `~/.hermes/config.yaml` 讀取 model
+- [ ] Session ID 從 RESULT 或 agent.log 捕獲
+- [ ] 保留 manifest 寫入、telegram alert、git before/after
 
-#### 13.2 工作流範本庫
+#### 18.2 建立 gsd-dispatch-opencode.sh
 
-- [ ] 建立 phase 工作流範本（phase 1→2→3 自動化）
-- [ ] 建立失敗恢復工作流
-- [ ] 建立成本優化工作流（凌晨派工等）
+- [ ] 複製 `gsd-dispatch.sh` 為基礎
+- [ ] 移除所有 `if [[ "$RUNTIME" == "hermes" ]]` 分岔
+- [ ] 移除 `read_hermes_config_model()` 函數
+- [ ] 移除 session ID 的 hermes fallback（agent.log 讀取）
+- [ ] 還原 model 選擇邏輯（opencode only）
+- [ ] 確認所有現有測試繼續通過
 
-#### 13.3 集群支持
+#### 18.3 改造 gsd-dispatch.sh 為 shim
 
-- [ ] 支持多機器派工協調
-- [ ] 實現工作流進度追蹤
-- [ ] 集成監控與告警
+- [ ] 改寫為路由器（根據 RUNTIME 轉發到正確腳本）
+- [ ] 向下兼容所有現有命令
 
-### Phase 13 成功標準
+#### 18.4 測試與驗證
 
-- [ ] Hermes 完整集成
-- [ ] 工作流範本庫完成（≥5 個範本）
-- [ ] 集群派工驗證成功
-- [ ] v3.0 版本發佈
+- [ ] 現有測試套件全數通過（test-gsd-dispatch.sh、test-gsd-dispatch-finalize.sh）
+- [ ] 新 `tests/test-gsd-dispatch-hermes.sh` 測試套件
+- [ ] test-hermes-workflow.sh 路徑更新後 11/11 PASS
+
+#### 18.5 文件更新
+
+- [ ] GSD-DISPATCH-QUICK-GUIDE.md（Hermes runtime 章節）
+- [ ] DEVELOPMENT-WORKFLOW.md（派工命令更新）
+- [ ] install.sh（gsd-dispatch-opencode 命令安裝）
+
+### Phase 18 成功標準
+
+- [ ] `gsd-dispatch-opencode.sh` 可獨立運行（不含任何 hermes 邏輯）
+- [ ] `gsd-dispatch-hermes.sh` 可獨立運行（不含 idle watcher、heartbeat、Node.js）
+- [ ] `gsd-dispatch.sh` shim 向下兼容（現有命令零改動）
+- [ ] 現有測試全數通過（58/58 + 12/12 + 11/11 + ≥10）
+- [ ] ⏳ 真實 hermes dispatch 驗證 → 移至 Phase 19（見 D6 Option B CHOSEN）
+
+---
+
+## 關於多機器派工（原 Phase 17 規劃）
+
+Phase 17 已建立 `machines.sh` scaffold 和 `machines.json` schema。
+真正的 VM dispatch（oracle-mcp-tunnel）延至 Phase 19+（見 17-CONTEXT.md D1）。
 
 ---
 
@@ -688,8 +744,9 @@ Plans:
 | Dispatch Central Audit Log — Tracer | 9 | 2026-08-28 | — | 🔄 執行中 (研究+規劃) |
 | Dispatch Central Audit Log — Hardening | 10 | 2026-08-31 | — | ⏳ 待執行 |
 | Dispatch Central Audit Log — Central Repo | 11 | 2026-09-05 | — | ⏳ 待執行 |
-| OpenCode/Codex ScheduleWakeup | 12 | 2026-10-31 | — | ⏳ 待執行 |
-| Hermes 工作流集成 | 13 | 2026-11-30 | — | ⏳ 待執行 |
+| OpenCode/Codex ScheduleWakeup | 16 | 2026-10-31 | — | ⏳ 待執行 |
+| Hermes 工作流集成 | 17 | 2026-11-30 | 2026-09-04 | ✅ 完成（提前）|
+| Dispatch Script Split | 18 | 2026-09-06 | — | 📋 待執行 |
 
 ---
 

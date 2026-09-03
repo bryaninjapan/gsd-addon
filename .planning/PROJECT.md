@@ -1,11 +1,11 @@
 # GSD Addon — 統一派工與測試框架
 
 **Project Code**: GSD-ADDON  
-**Version**: v1.1  
+**Version**: v1.2  
 **Initiative**: Unified dispatch, test orchestration, and dynamic scheduling across GSD runtimes  
 **Scope**: Complete test framework + dispatch system + multi-runtime scheduling support  
 **Timeline**: 2 milestones, 4 phases  
-**Status**: ✅ Milestone 1.1 Complete (2026-08-18) | Phase 1 + Bug Fixes Delivered
+**Status**: ✅ Phase 1-17 Complete | Phase 18: Dispatch Script Split（進行中）
 **GitHub**: https://github.com/bryaninjapan/gsd-addon  
 
 ---
@@ -18,7 +18,7 @@
 - 📦 **Dispatch 系統** — 完整的派工包裝層（research/plan/execute 三模式）
 - 🌍 **跨項目派工** — 自動化權限審計、本地與跨項目無縫支援
 - ⚙️ **動態編排** — 立即/背景/延時派工，ScheduleWakeup + cron 支援
-- 🔄 **多運行時** — Claude Code（當前完全支援）+ OpenCode/Codex/Hermes（規劃中）
+- 🔄 **多運行時** — Claude Code（完全支援）+ OpenCode（完全支援）+ Hermes（完成，experimental 獨立腳本）+ Codex（規劃中）
 
 **核心價值**：
 - ✅ 統一派工系統，減少維護負擔（不與 gsd-framework 衝突）
@@ -170,7 +170,25 @@ MODE=verify ./scripts/gsd-dispatch.sh 16.1
 
 ---
 
-## 當前專案：Phase 11-13 派工 Prompts 對齐 (2026-09-03 ~ 2026-09-24)
+## 當前專案：Phase 18 Dispatch Script Split (2026-09-04 ~)
+
+### 概要
+拆分 `gsd-dispatch.sh` 為 `gsd-dispatch-opencode.sh` + `gsd-dispatch-hermes.sh`。
+根本原因：Phase 17 真實 dispatch 測試暴露 OpenCode 和 Hermes 行為模型根本不同，強行共用是 bug 溫床。
+
+| 狀態 | 項目 |
+|------|------|
+| ✅ 完成 | `gsd-dispatch-opencode.sh` 建立（git history e0985d6 版本取出，58/58 測試通過） |
+| ✅ 完成 | Phase 18 CONTEXT.md、REFACTOR-ANALYSIS.md、ADR 文件 |
+| ✅ 完成 | 所有決策鎖定（D1-D6）+ plan check 修復（6 warnings, 3 info） |
+| ✅ 完成 | Phase 18 PLAN.md 完成（6 tasks，總計 5.5-6.5 hours） |
+| ⏳ 待執行 | Task 1-6 依序執行 |
+
+詳見 [Phase 18 CONTEXT](.planning/phases/18-dispatch-script-split/18-CONTEXT.md)。
+
+---
+
+## 歷史：Phase 11-13 派工 Prompts 對齐 (2026-09-03 ~ 2026-09-24)
 
 ### 概要
 對齐 gsd-addon派工 system 8 個 prompts 與 gsd-core 標準。

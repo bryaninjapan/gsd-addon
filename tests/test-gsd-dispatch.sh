@@ -12,6 +12,9 @@ set -u
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 SCRIPT="$REPO_ROOT/scripts/gsd-dispatch.sh"
+# Structural/content tests target the implementation script (not the shim)
+_IMPL_SCRIPT="$REPO_ROOT/scripts/gsd-dispatch-opencode.sh"
+[[ -f "$_IMPL_SCRIPT" ]] || _IMPL_SCRIPT="$SCRIPT"
 PASS_COUNT=0
 FAIL_COUNT=0
 
@@ -345,7 +348,7 @@ else
 fi
 
 # structural: four MODE touch points for pattern-map, comment lines filtered out
-FILTERED="$(grep -v '^[[:space:]]*#' "$SCRIPT")"
+FILTERED="$(grep -v '^[[:space:]]*#' "$_IMPL_SCRIPT")"
 ARM_COUNT="$(printf '%s\n' "$FILTERED" | grep -c 'pattern-map)')"
 USAGE_COUNT="$(printf '%s\n' "$FILTERED" | grep -c 'MODE=pattern-map')"
 CMP_COUNT="$(printf '%s\n' "$FILTERED" | grep -c '"$MODE" == "pattern-map"')"
@@ -450,7 +453,7 @@ else
 fi
 
 # stray-check regex still excludes the log directory (OPENCODE_SELF)
-if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q "soldier-logs"; then
+if grep -v '^[[:space:]]*#' "$_IMPL_SCRIPT" | grep -q "soldier-logs"; then
   pass "OPENCODE_SELF regex still covers soldier-logs dir"
 else
   fail "OPENCODE_SELF regex missing soldier-logs"
@@ -796,8 +799,11 @@ else
 fi
 
 # isolated run_with_timeout + _idle_watch unit seam (pipe-hold + 125-timing guard)
-eval "$(sed -n '/^run_with_timeout()/,/^}/p' "$SCRIPT")"
-eval "$(sed -n '/^_idle_watch()/,/^}/p' "$SCRIPT")"
+# Functions live in gsd-dispatch-opencode.sh; fall back to $SCRIPT if not split yet
+_IMPL_SCRIPT="${SCRIPT%gsd-dispatch.sh}gsd-dispatch-opencode.sh"
+[[ -f "$_IMPL_SCRIPT" ]] || _IMPL_SCRIPT="$SCRIPT"
+eval "$(sed -n '/^run_with_timeout()/,/^}/p' "$_IMPL_SCRIPT")"
+eval "$(sed -n '/^_idle_watch()/,/^}/p' "$_IMPL_SCRIPT")"
 SEAM_INERT="$TMPDIR_FIXTURES/seam-inert.log"
 : > "$SEAM_INERT"
 T0_SEAM="$(date +%s)"
