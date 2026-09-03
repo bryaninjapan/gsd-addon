@@ -261,44 +261,71 @@ dispatcher.schedule_dispatch(phase=3, delay_seconds=3600)
 
 ---
 
-## ⚙️ Hermes（規劃中）
+## ⚙️ Hermes（實驗性，Phase 17）
 
-### 預期設計
+> 已驗證事實(17-RESEARCH):Hermes = **Nous Research Hermes Agent v0.20.6+**
+> (`hermes-agent.nousresearch.com`,CLI 位於 `~/.local/bin/hermes`)。**沒有**任何虛構的
+> task-execute / workflow-create / schedule 型 CLI。分散式工作流能力
+> 由真實原語提供:`hermes chat` / `hermes cron` / `hermes kanban` / `hermes peer` /
+> `hermes send`。
 
-Hermes 是 Anthropic 內部使用的編排系統，預期設計如下：
+### RUNTIME=hermes 派工
+
+gsd-dispatch 透過 `RUNTIME=hermes` opt-in 切換到 Hermes(實驗性,opencode 仍為預設):
 
 ```bash
-# hermes CLI（設計假設）
-
-# 基本派工
-hermes task execute \
-  --project /Users/user/Documents/my-project \
-  --command "./scripts/gsd-dispatch.sh 3"
-
-# 延時派工
-hermes schedule after-delay \
-  --delay 3600 \
-  --project /Users/user/Documents/my-project \
-  --command "./scripts/gsd-dispatch.sh 3"
-
-# 條件派工
-hermes workflow create --name "phase-2-to-3" \
-  --condition "file_exists(.planning/phases/02-*/SUMMARY.md)" \
-  --on-true "./scripts/gsd-dispatch.sh 3 execute" \
-  --on-false "./scripts/gsd-dispatch.sh 2 execute --retry"
-
-# Cron 派工
-hermes schedule cron \
-  --pattern "0 2 * * *" \
-  --project /Users/user/Documents/my-project \
-  --command "./scripts/gsd-dispatch.sh 3 execute"
+RUNTIME=hermes MODE=execute ./scripts/gsd-dispatch.sh 17        # 單次派工
+gsd-dispatch-hermes 17                                          # 安裝後的快捷 wrapper
 ```
 
+單次派工經 `scripts/dispatch/hermes.cjs dispatch` 包裝:
+
+```bash
+hermes chat --query-file <prompt-file> -m <model> --in <dir> \
+  --oneshot --quiet --source tool --yolo --run-budget <secs> --reasoning <level>
+```
+
+- `--yolo` 讓 Hermes 自動執行工具(否則停在 approval 提示,idle watcher 會判定 125)
+- 支援複雜工作流(條件/平行/重試)見 [dispatch/HERMES-RUNTIME-GUIDE.md](./dispatch/HERMES-RUNTIME-GUIDE.md)
+
+### 真實 hermes 原語
+
+```bash
+# 條件 / 平行 / 重試 workflow(Hermes 原生,重量級)
+hermes kanban swarm          # parallel workers → verifier → synthesizer
+hermes kanban task depend    # task 依賴
+hermes kanban daemon --failure-limit N   # 連續失敗自動 block
+
+# 成本優化(凌晨派工)— 已在機器上跑 2 個 cron job
+hermes cron create "0 2 * * *" "<dispatch command>" --deliver telegram --model <cheap>
+
+# 多機器協調
+hermes peer add <name> --url <host> --key <key>
+hermes peer dm               # cross-machine agent messaging
+
+# 監控與告警(telegram 已配置)
+hermes send --to telegram "<message>"
+hermes monitoring status     # OTLP(預設關閉)
+```
+
+### gsd-addon 的 JSON DAG 工作流(13.2 範本庫)
+
+不依賴 kanban daemon 的自包含 DAG runner(`hermes.cjs workflow`,JSON,零依賴):
+
+```bash
+node scripts/dispatch/hermes.cjs workflow workflows/phase-chain.json --in . --dry-run
+node scripts/dispatch/hermes.cjs workflow workflows/phase-chain.json --in . --phases 11,12
+```
+
+範本位於 `workflows/`:phase-chain、failure-recovery、cost-optimized-night、
+verify-gate、parallel-waves。輸出 `workflow-state.json`(per-step 進度追蹤)。
+
 ### 預期特性
-- 完整工作流編排
-- 複雜條件邏輯
-- 分佈式執行
-- 實時監控面板
+
+- ✅ 條件(step `when`)、平行(`parallel` batch)、重試(`retry {max, backoff_ms}`)
+- ✅ 進度追蹤:`workflow-state.json` + Phase 9/10 manifest / event YAML
+- ⏳ 分佈式執行:machines.json 機器表(本地 E2E 已驗證;真實 VM 派工為 Phase 18+ checkpoint)
+- ⏳ 實時監控面板:`hermes kanban`(Phase 18+)
 
 ---
 

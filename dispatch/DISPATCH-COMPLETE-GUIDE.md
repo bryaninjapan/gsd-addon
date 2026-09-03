@@ -369,27 +369,37 @@ codex.dispatch.phase(project_dir, phase=3, mode="execute")
 codex.schedule.after_seconds(3600, lambda: codex.dispatch.phase(...))
 ```
 
-#### Hermes（規劃中）
+#### Hermes（實驗性，Phase 17）
+
+已驗證(Hermes = **Nous Research Hermes Agent**,`~/.local/bin/hermes`)。用 `RUNTIME=hermes`
+opt-in 切換(不是虛構的 `hermes execute`):
 
 ```bash
-# 預期與 OpenCode 類似的指令集
-hermes execute --phase 3 --project /path/to/project
-hermes schedule cron "0 2 * * *" "hermes execute --phase 4"
+# 單次派工(opencode 仍是預設)
+RUNTIME=hermes MODE=execute ./scripts/gsd-dispatch.sh 17
+
+# 快捷 wrapper(安裝後)
+gsd-dispatch-hermes 17
 ```
+
+`RUNTIME=hermes` 會經 `scripts/dispatch/hermes.cjs dispatch` 呼叫真實原語
+`hermes chat --query-file <f> --oneshot --quiet --source tool --yolo --run-budget <secs>`。
+複雜工作流(條件/平行/重試)用 `hermes.cjs workflow workflows/<template>.json`(自包含
+JSON DAG,不需 kanban daemon);凌晨派工用 `hermes cron create '0 2 * * *' ...`;
+告警用 `hermes send --to telegram "..."`。詳見
+[Hermes 運行時指南](./HERMES-RUNTIME-GUIDE.md) 與 [MACHINES-GUIDE](./MACHINES-GUIDE.md)。
 
 ### 為未來運行時預留的接口
 
 gsd-addon 設計時已考慮未來擴展：
 
 ```bash
-# 環境變數化的配置（便於不同運行時替換實現）
-DISPATCH_BACKEND=opencode    # 預設
-DISPATCH_BACKEND=codex       # 未來
-DISPATCH_BACKEND=hermes      # 未來
+# RUNTIME 環境變數選擇派工運行時(opencode 預設,hermes 實驗性)
+RUNTIME=opencode    # 預設
+RUNTIME=hermes      # 實驗性(個人 opt-in)
 
-# 模塊化設計（run_time/$DISPATCH_BACKEND/dispatch 的方式）
-# 當前：scripts/gsd-dispatch.sh（通用 bash）
-# 未來：scripts/dispatch/$DISPATCH_BACKEND.py / .cjs / .go
+# 模塊化設計:scripts/gsd-dispatch.sh(通用 bash)+ scripts/dispatch/<runtime>.cjs(運行時適配器)
+# 當前:scripts/dispatch/hermes.cjs(RUNTIME=hermes)
 ```
 
 ---
