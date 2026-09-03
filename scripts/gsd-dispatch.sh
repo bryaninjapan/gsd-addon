@@ -218,6 +218,17 @@ case "$VARIANT" in
     exit 1
     ;;
 esac
+# RUNTIME 選擇(Phase 17):opencode 預設;hermes 為 opt-in 實驗性運行時(CONTEXT D2)。
+# 只有 invocation 區塊被 runtime 切換,其餘(timeout/idle/manifest/liveness)完全共用。
+RUNTIME="${RUNTIME:-opencode}"
+case "$RUNTIME" in
+  opencode|hermes) ;;
+  *)
+    echo "✗ RUNTIME 必須是 opencode 或 hermes,得到: $RUNTIME"
+    echo "HINT: RUNTIME=hermes gsd-dispatch ${PHASE}  (實驗性;預設 opencode 不需設定)"
+    exit 1
+    ;;
+esac
 # ---- 派工配置傳遞(Phase 11 R3):解析並驗證 DISPATCH_DEPTH / ITERATION / MAX_ITERATIONS ----
 # DISPATCH_DEPTH:review 深度(quick/standard/deep,預設 standard)
 # DISPATCH_ITERATION:第 N 輪 check/review;未設定時依 phase 目錄既有版本化輸出自動推斷下一輪
@@ -490,7 +501,7 @@ write_manifest_start() {
   if ! TARGET_DIR="$TARGET_DIR" PHASE="$PHASE" LOG_TS="$LOG_TS" MODE="$MODE" MODEL="$MODEL" \
        VARIANT="${VARIANT:-}" LOG_FILE="$LOG_FILE" DEBUG_LOG_FILE="$DEBUG_LOG_FILE" \
        GIT_BEFORE="$git_before" TIMEOUT_HARD="3600" TIMEOUT_IDLE="$DISPATCH_IDLE_TIMEOUT" \
-       MANIFEST_PATH="$MANIFEST_PATH" python3 -c '
+       RUNTIME="$RUNTIME" MANIFEST_PATH="$MANIFEST_PATH" python3 -c '
 import json, os
 from datetime import datetime
 tgt = os.environ["TARGET_DIR"]
@@ -507,6 +518,7 @@ manifest = {
     "git_before": os.environ["GIT_BEFORE"],
     "timeout_hard": int(os.environ["TIMEOUT_HARD"]),
     "timeout_idle": int(os.environ["TIMEOUT_IDLE"]),
+    "runtime": os.environ.get("RUNTIME", "opencode"),
     "status": "in_progress",
     "finalized": False,
 }
@@ -533,7 +545,8 @@ write_manifest_end() {
   fi
   idle_fired="false"; [[ $DISPATCH_RC -eq 125 ]] && idle_fired="true"
   if ! MANIFEST_PATH="$mpath" EXIT_CODE="$DISPATCH_RC" SESSION_ID="$session_id" \
-       GIT_AFTER="$git_after" SUMMARY_MD="${SUMMARY:-}" IDLE_FIRED="$idle_fired" python3 -c '
+       GIT_AFTER="$git_after" SUMMARY_MD="${SUMMARY:-}" IDLE_FIRED="$idle_fired" \
+       RUNTIME_SESSION_ID="${RUNTIME_SESSION_ID:-}" python3 -c '
 import json, os
 from datetime import datetime
 mp = os.environ["MANIFEST_PATH"]
@@ -552,6 +565,7 @@ if duration is not None:
     m["duration_seconds"] = duration
 m["exit_code"] = int(os.environ["EXIT_CODE"])
 m["opencode_session_id"] = os.environ["SESSION_ID"]
+m["runtime_session_id"] = os.environ.get("RUNTIME_SESSION_ID", "")
 m["git_after"] = os.environ["GIT_AFTER"]
 m["summary_md"] = os.environ["SUMMARY_MD"]
 m["idle_fired"] = os.environ["IDLE_FIRED"] == "true"
@@ -563,6 +577,15 @@ with open(tmp, "w") as f:
 os.rename(tmp, mp)
 '; then
     echo "⚠️  警告: 無法寫入 manifest end 段 ($mpath)" >&2
+  fi
+  # Alert hook(17-03 Task 2,方案 A):放 write_manifest_end 內部,確保 liveness 失敗路徑
+  # 也會執行。RUNTIME=hermes 時派工完成/失敗皆發 telegram(HERMES_ALERT_ENABLED 預設開)。
+  if [[ "$RUNTIME" == "hermes" && "${HERMES_ALERT_ENABLED:-1}" == "1" ]]; then
+    if [[ "$DISPATCH_RC" != "0" ]]; then
+      hermes send --to telegram "❌ Phase ${PHASE} dispatch FAILED (exit ${DISPATCH_RC}, runtime=hermes)" >/dev/null 2>&1 || true
+    else
+      hermes send --to telegram "✅ Phase ${PHASE} dispatch COMPLETE (runtime=hermes)" >/dev/null 2>&1 || true
+    fi
   fi
 }
 
@@ -612,6 +635,8 @@ if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   echo "DRY_RUN: IDLE_TIMEOUT=$DISPATCH_IDLE_TIMEOUT"
   echo "DRY_RUN: PHASE=$PHASE"
   echo "DRY_RUN: MODE=$MODE"
+  echo "DRY_RUN: RUNTIME=$RUNTIME"
+  echo "DRY_RUN: RUNTIME_SESSION_ID=${RUNTIME_SESSION_ID:-pending}"
   echo "DRY_RUN: DEPTH=$DISPATCH_DEPTH"
   echo "DRY_RUN: ITERATION=$DISPATCH_ITERATION"
   echo "DRY_RUN: MAX_ITERATIONS=$DISPATCH_MAX_ITERATIONS"
@@ -680,22 +705,59 @@ fi
 # run_with_timeout 讀取的 env;0 秒 = 停用 idle watcher。
 # Capture the dispatch exit code without letting set -e abort the script
 DISPATCH_RC=0
+
+# run_soldier — runtime-selected dispatch invocation(Phase 17 RUNTIME switch)。
+# 兩個分支都在 run_with_timeout 內,保留硬超時 + idle watcher + tee log 捕獲 +
+# 0/124/125 exit-code 契約完全一致(17-01 B1/W1/W3)。
+run_soldier() {
+  case "$RUNTIME" in
+    opencode)
+      # --print-logs/--log-level 讓 opencode 的 debug 流輸出到 stderr,再以 2>> 導進獨立的
+      # DEBUG_LOG_FILE;士兵 log 仍只收 stdout。2>> 必須掛在 inner command(而非外層 2>&1),
+      # 否則 debug 流會混進士兵 log,兩者的分流就失效了(I1)。
+      run_with_timeout 3600 opencode run \
+        -m "$MODEL" \
+        --print-logs \
+        --log-level "$DISPATCH_LOG_LEVEL" \
+        ${VARIANT:+--variant "$VARIANT"} \
+        ${SERVER_URL:+--attach "$SERVER_URL"} \
+        "$FULL_PROMPT" 2>>"$DEBUG_LOG_FILE"
+      ;;
+    hermes)
+      # RESEARCH D2/I3:prompt 先寫 temp file(不用 <(...) process substitution,
+      # 避免 /dev/fd pipe 在 node→hermes spawn 邊界失效)。--budget 與外層硬超時同值,
+      # 作為 double-safety(hermes --run-budget 3600)。node 絕對路徑支持跨專案派工。
+      local hermes_prompt_file
+      hermes_prompt_file="$(mktemp /tmp/hermes-prompt-XXXXXX.md)" || exit 127
+      printf '%s' "$FULL_PROMPT" > "$hermes_prompt_file"
+      run_with_timeout 3600 node "${PROJECT_DIR}/scripts/dispatch/hermes.cjs" dispatch \
+        --prompt-file "$hermes_prompt_file" \
+        -m "$MODEL" \
+        -v "$VARIANT" \
+        --in "$TARGET_DIR" \
+        --budget 3600 2>>"$DEBUG_LOG_FILE"
+      local rc=$?
+      rm -f "$hermes_prompt_file" 2>/dev/null || true
+      return "$rc"
+      ;;
+  esac
+}
+
 (
   cd "$TARGET_DIR"
-  # --print-logs/--log-level 讓 opencode 的 debug 流輸出到 stderr,再以 2>> 導進獨立的
-  # DEBUG_LOG_FILE;士兵 log 仍只收 stdout。2>> 必須掛在 inner command(而非外層 2>&1),
-  # 否則 debug 流會混進士兵 log,兩者的分流就失效了(I1)。
   IDLE_SECS="$DISPATCH_IDLE_TIMEOUT" \
   IDLE_LOG_FILES="$LOG_FILE $DEBUG_LOG_FILE" \
   IDLE_MARKER="${LOG_DIR}/.idle-fired" \
-  run_with_timeout 3600 opencode run \
-    -m "$MODEL" \
-    --print-logs \
-    --log-level "$DISPATCH_LOG_LEVEL" \
-    ${VARIANT:+--variant "$VARIANT"} \
-    ${SERVER_URL:+--attach "$SERVER_URL"} \
-    "$FULL_PROMPT" 2>>"$DEBUG_LOG_FILE"
+  run_soldier
 ) 2>&1 | tee "$LOG_FILE" || DISPATCH_RC=$?
+
+# Session-id 捕獲(Phase 17):RUNTIME=hermes 時從 soldier log 抓 hermes.cjs 印出的
+# HERMES_SESSION_ID 寫入 manifest runtime_session_id;opencode 沿用既有 extract_session_id。
+RUNTIME_SESSION_ID=""
+if [[ "$RUNTIME" == "hermes" ]]; then
+  HERMES_SESSION_ID="$(grep "HERMES_SESSION_ID=" "$LOG_FILE" 2>/dev/null | tail -1 | cut -d= -f2)"
+  RUNTIME_SESSION_ID="${HERMES_SESSION_ID:-ses_unknown-${LOG_TS}}"
+fi
 
 if [[ $DISPATCH_RC -ne 0 ]]; then
   [[ $DISPATCH_RC -eq 125 ]] \
