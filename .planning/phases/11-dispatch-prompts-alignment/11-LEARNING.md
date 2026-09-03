@@ -307,6 +307,140 @@ gsd-core 用 `PADDED=$(printf "%02d" …)` 但 prompts 用未填充 `{{PHASE}}-R
 
 ---
 
+---
+
+# Code-Review Session（Iteration 1-4）
+
+## Iteration 1：初始代碼審查（2026-09-03 14:42）
+
+**結果**: 1 MEDIUM, 4 LOW
+
+### Findings
+
+#### MEDIUM-1: 單數位 Phase (1-9) 與 gsd-core 零填充對齐間隙
+- **症狀**: prompts 使用 `{{PHASE}}-REVIEW.md`（未填充），但 gsd-core 讀取 zero-padded 路徑（`08-REVIEW.md` for Phase 8）
+- **風險**: Phase 1-9 時 gsd-core 找不到 review，gate 無聲地將 phase 視為「clean」（最嚴重的無聲失敗模式）
+- **根因**: 設計初期未考慮零填充一致性；repo 已混雜 `3-PLAN-CHECK.md` 與 `03-REVIEW.md`
+
+#### LOW-1: Iteration 自動推斷對所有 MODE 運行且衝突計數
+- 檔案: `scripts/gsd-dispatch.sh:304-311`
+- 問題: 檔案中有 `11-REVIEW-1.md` 但無 PLAN-CHECK 時，首次 check 被標為 iteration=2
+
+#### LOW-2: `DISPATCH_ITERATION=0` 通過驗證
+- 檔案: `scripts/gsd-dispatch.sh:234`
+- 問題: 驗證使用 `^[0-9]+$`，允許 0；與 DISPATCH_MAX_ITERATIONS 的 `^[1-9][0-9]*$` 不一致
+
+#### LOW-3: 測試環境敏感性（pre-existing）
+- 檔案: `tests/test-gsd-dispatch.sh:25-28`
+- 問題: `run_dry()` 未 `env -u MODE`，在 dispatch session 內運行時「DRY-RUN 無 MODE」斷言失敗
+
+#### LOW-4: Frontmatter 替代符號容易誤用
+- 檔案: `prompts/execute.md:116`, `code-review.md:46`, `check.md:42`
+- 問題: `status: clean | issues_found` 被理解為literal string 而非選項
+
+---
+
+## Iteration 2：修完 LOW 後（2026-09-03 16:04）
+
+**結果**: 2 MEDIUM, 3 LOW (前 4 個 LOW 已修，但引入新問題)
+
+### New Findings
+
+#### MEDIUM-1: Frontmatter 修改破壞 verify greps
+- **症狀**: execute.md 改為 `status: <write exactly one of: complete | halted>` 後，plan 的 verify grep `grep -q '^status: complete | halted'` 失敗
+- **風險**: Phase 本身用 verify commands 驗證 success criteria，這個修改使得自己的驗證失敗
+- **根因**: 修改 low 時未同步更新 verify 命令
+
+#### MEDIUM-2: 所有修復未提交
+- **症狀**: `git status` 显示 5 個 modified files 但都未 commit
+- **風險**: 若 merge 時未 commit，delivered code 仍是 pre-fix 狀態
+
+#### LOW-1 Residual: Iteration 推斷 glob 仍未修（unpadded）
+- 檔案: `scripts/gsd-dispatch.sh:306`
+- 問題: `-path "*/${PHASE}-*"` 使用未填充的 phase，對 1-9 無法匹配 `/03-*` dirs
+
+#### LOW-2 New: `DISPATCH_ITERATION=0` 未測試
+- 檔案: `tests/test-dispatch-config-block.sh`
+- 問題: A5 測試了 `abc` 和 `MAX_ITERATIONS=0`，但沒測 `ITERATION=0`
+
+#### LOW-3: 提交搜尋 fallback 與 repo 風格不符
+- 檔案: `prompts/code-review.md:25`
+- 問題: Fallback pattern 現在使用零填充 `(Phase 03)`，但 commit messages 用未填充 `(phase-3)`
+
+---
+
+## Iteration 3：修完 MEDIUM + commit 後（2026-09-03 16:17）
+
+**結果**: 7 LOW (所有問題降級為 LOW，表示已修但需驗證)
+
+### Verified Fixes from Iteration 1-2
+
+- ✅ **LOW-1** (single-digit padding): `printf "%02d"` 補丁在 gsd-dispatch.sh:424
+- ✅ **LOW-2** (DISPATCH_ITERATION=0): 驗證現使用 `^[1-9][0-9]*$`
+- ✅ **LOW-3** (commit-search fallback): code-review.md:25 加 padded/unpadded 雙型式
+- ✅ **LOW-4** (doc domain): DEVELOPMENT-WORKFLOW.md:446 改為「正整數（最小 1）」
+- ✅ **LOW-5** (stale caveat): DEVELOPMENT-WORKFLOW.md:455 文檔已更新
+- ✅ **LOW-6** (artifact conflation): glob 改為 per-MODE 作用域
+- ✅ **LOW-7** (retry non-retryable): dispatch-with-retry.sh:68 加 MODE 錯誤匹配
+
+### Remaining Issues（仍待驗證）
+
+#### LOW-1: Iteration 推斷 glob 單數位差距
+- 問題: 測試用 `03-REVIEW-2.md` + phase 3 → 預期 ITERATION=3，實際返回 1
+- 根因: `-path "*/${PHASE}-*"` 無法匹配 `/03-*` (PHASE=3, 未填充)
+
+#### LOW-2: DISPATCH_ITERATION=0 測試缺失
+- A5 新增測試 abc 和 MAX_ITERATIONS=0，但無 ITERATION=0 的專門斷言
+
+#### LOW-3 至 LOW-7: 詳見上述各節
+
+---
+
+## Iteration 4：最終驗證（2026-09-03 16:42）
+
+**結果**: 0 CRITICAL/HIGH/MEDIUM, **3 residual LOW** (非阻塞)
+
+**Verdict**: ✅ **MERGE READY** — 0 critical/high issues, 所有 7 iteration-3 LOW 已驗證修復
+
+### Final 3 Residual LOWs (Post-Phase-11)
+
+#### Residual LOW-1: A8 測試缺乏單數位零填充覆蓋
+- 檔案: `tests/test-dispatch-config-block.sh:112-121`
+- 問題: A8 只測試 phase 11 (2-digit)；単數位零填充推斷（LOW-1 bug 的確切根因）無自動化斷言
+- **後續**: Phase 13 加入 A9 fixture 驗證 phase 3 + `03-REVIEW-2.md` → `ITERATION=3`
+
+#### Residual LOW-2: `{{PHASE}}` 零填充只記錄 REVIEW/SUMMARY
+- 檔案: `scripts/gsd-dispatch.sh:423-444`
+- 問題: 零填充應用於全部 8 prompts (plan/revise/research/pattern-map/verify)，但文檔只記 check/code-review/execute
+- **後續**: Phase 13 記錄 plan/revise/research/pattern-map 輸出命名規範
+
+#### Residual LOW-3: `DISPATCH_ITERATION` 驗證對所有模式運行
+- 檔案: `scripts/gsd-dispatch.sh:234`
+- 問題: `MODE=plan DISPATCH_ITERATION=0` 被拒（但 plan 不用該變數）
+- **後續**: 可選優化（Phase 13）
+
+### Runtime Verification Summary
+
+✅ All 8 test suites PASS  
+✅ 3-mode dry-run CONFIG_BLOCK_LINES=7, PROMPT_PLACEHOLDERS_LEFT=0  
+✅ gsd-core consumer paths confirmed on disk  
+✅ Phase 1-10 regression dry-runs clean  
+✅ No secrets, no injection vectors  
+✅ 3/3 ROADMAP success criteria met
+
+---
+
+## Code-Review 關鍵教訓
+
+1. **零填充必須一致** — prompts、globs、查詢都要對齊下游（gsd-core PADDED 路徑）
+2. **環境敏感性要消除** — test fixtures 應明確設定環境變數，不要依賴外部 session 的設定
+3. **Verify commands 是承諾** — phase 用 verify 證明自己達成 success criteria，修改必須同步更新 verify 邏輯
+4. **配置常數驗證要統一** — `DISPATCH_ITERATION` 與 `DISPATCH_MAX_ITERATIONS` 的值域規則要一致
+5. **測試覆蓋要完整** — 邊界條件（如 `=0`）要有明確的斷言，不能只靠手動探針
+6. **文檔要動態同步** — stale caveat、過期基準值會誤導後續維護者
+
+---
+
 ## Key Takeaways for Future Phases
 
 1. **架構改動要事前簽核**——不能在執行期調和
@@ -317,3 +451,5 @@ gsd-core 用 `PADDED=$(printf "%02d" …)` 但 prompts 用未填充 `{{PHASE}}-R
 6. **Verify 要驗證全部**——frontmatter 不夠，檔名、路徑、引用都要
 7. **行數計數要謹慎**——尾部換行、空行都會影響，用 wc -l 或 grep -c '.' 時要明確記錄
 8. **Info 改動要列舉**——即使非阻擋性，也應明確記錄改了什麼、為何改
+9. **零填充要全局一致**——任何新的 phase number 使用都要檢查是否需要匹配下游系統的填充規則
+10. **測試環境隔離**——不要依賴外部 session 的環境變數，fixtures 要顯式設定
