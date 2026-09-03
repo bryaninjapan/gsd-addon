@@ -10,7 +10,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-SRC_SCRIPT="$REPO_ROOT/scripts/gsd-dispatch.sh"
+# Phase 18: gsd-dispatch.sh is now a shim; structural checks target the opencode implementation
+SRC_SCRIPT="$REPO_ROOT/scripts/gsd-dispatch-opencode.sh"
+[[ -f "$SRC_SCRIPT" ]] || SRC_SCRIPT="$REPO_ROOT/scripts/gsd-dispatch.sh"
 GLOBAL_SCRIPT="$HOME/.claude/gsd-addon/scripts/gsd-dispatch.sh"
 
 PASS_COUNT=0

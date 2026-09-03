@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# DEPRECATED: Phase 18 — Replaced by test-gsd-dispatch-hermes.sh
+# This test is no longer used. Hermes dispatch tests now in test-gsd-dispatch-hermes.sh
+# (RUNTIME=invalid rejection retired: shim opencode|* fallback accepts any non-hermes value;
+#  opencode manifest intentionally omits runtime field since gsd-dispatch-opencode.sh is opencode-only)
 # test-hermes-dispatch.sh — RUNTIME=hermes dispatch path tests (Phase 17)
 #
 # Standalone bash suite (no bats), sibling of test-gsd-dispatch.sh.

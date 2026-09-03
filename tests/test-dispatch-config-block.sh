@@ -15,6 +15,9 @@ set -u
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 SCRIPT="$REPO_ROOT/scripts/gsd-dispatch.sh"
+# Structural/content checks target the implementation script (not the shim; Phase 18 split)
+_IMPL_SCRIPT="$REPO_ROOT/scripts/gsd-dispatch-opencode.sh"
+[[ -f "$_IMPL_SCRIPT" ]] || _IMPL_SCRIPT="$SCRIPT"
 PASS_COUNT=0
 FAIL_COUNT=0
 
@@ -47,19 +50,19 @@ Next text.
 EOF
 
 # --- A1: script parses the three new env vars ---
-if grep -q 'DISPATCH_DEPTH=' "$SCRIPT" \
-   && grep -q 'DISPATCH_ITERATION=' "$SCRIPT" \
-   && grep -q 'DISPATCH_MAX_ITERATIONS=' "$SCRIPT"; then
+if grep -q 'DISPATCH_DEPTH=' "$_IMPL_SCRIPT" \
+   && grep -q 'DISPATCH_ITERATION=' "$_IMPL_SCRIPT" \
+   && grep -q 'DISPATCH_MAX_ITERATIONS=' "$_IMPL_SCRIPT"; then
   pass "config-block-1: script parses DISPATCH_DEPTH/ITERATION/MAX_ITERATIONS"
 else
   fail "config-block-1: missing DISPATCH_DEPTH/ITERATION/MAX_ITERATIONS parsing"
 fi
 
 # --- A2: build_prompt() python substitutes the four new placeholders ---
-if grep -q '{{DEPTH}}' "$SCRIPT" \
-   && grep -q '{{ITERATION}}' "$SCRIPT" \
-   && grep -q '{{MAX_ITERATIONS}}' "$SCRIPT" \
-   && grep -q '{{CONFIG}}' "$SCRIPT"; then
+if grep -q '{{DEPTH}}' "$_IMPL_SCRIPT" \
+   && grep -q '{{ITERATION}}' "$_IMPL_SCRIPT" \
+   && grep -q '{{MAX_ITERATIONS}}' "$_IMPL_SCRIPT" \
+   && grep -q '{{CONFIG}}' "$_IMPL_SCRIPT"; then
   pass "config-block-2: build_prompt substitutes DEPTH/ITERATION/MAX_ITERATIONS/CONFIG"
 else
   fail "config-block-2: missing {{DEPTH}}/{{ITERATION}}/{{MAX_ITERATIONS}}/{{CONFIG}} substitution"
@@ -106,8 +109,8 @@ else
 fi
 
 # --- A7: check/code-review find globs widened ---
-if grep -Fq "name '*-PLAN-CHECK*.md'" "$SCRIPT" \
-   && grep -Fq "name '*-REVIEW*.md'" "$SCRIPT"; then
+if grep -Fq "name '*-PLAN-CHECK*.md'" "$_IMPL_SCRIPT" \
+   && grep -Fq "name '*-REVIEW*.md'" "$_IMPL_SCRIPT"; then
   pass "config-block-7: find globs widened to *-PLAN-CHECK*.md / *-REVIEW*.md"
 else
   fail "config-block-7: find globs not widened"

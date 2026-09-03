@@ -9,7 +9,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-SCRIPT="$REPO_ROOT/scripts/gsd-dispatch.sh"
+# Phase 18: gsd-dispatch.sh is now a shim; structural checks target the opencode implementation
+SCRIPT="$REPO_ROOT/scripts/gsd-dispatch-opencode.sh"
+[[ -f "$SCRIPT" ]] || SCRIPT="$REPO_ROOT/scripts/gsd-dispatch.sh"
 
 PASS_COUNT=0
 FAIL_COUNT=0
