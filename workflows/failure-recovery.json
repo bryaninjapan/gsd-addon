@@ -1,0 +1,35 @@
+{
+  "name": "failure-recovery",
+  "description": "Detect failed dispatch (SUMMARY missing → check_file fails), then retry with VARIANT=max. check-result carries explicit depends_on so ordering does not rely on declaration order.",
+  "parameters": {
+    "phase": 16,
+    "model": "{{ MODEL }}"
+  },
+  "steps": [
+    {
+      "id": "initial-dispatch",
+      "action": "dispatch",
+      "phase": "{{ phase }}",
+      "variant": "high",
+      "model": "{{ model }}"
+    },
+    {
+      "id": "check-result",
+      "action": "check_file",
+      "depends_on": ["initial-dispatch"],
+      "phase": "{{ phase }}",
+      "file": ".planning/phases/{{ padded }}/{{ padded }}-SUMMARY.md",
+      "expect_content": "**Status:**"
+    },
+    {
+      "id": "retry-max",
+      "action": "dispatch",
+      "phase": "{{ phase }}",
+      "variant": "max",
+      "model": "{{ model }}",
+      "depends_on": ["check-result"],
+      "when": { "file_not_exists": ".planning/phases/{{ padded }}/{{ padded }}-SUMMARY.md" },
+      "retry": { "max": 1 }
+    }
+  ]
+}

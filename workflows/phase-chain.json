@@ -1,0 +1,32 @@
+{
+  "name": "phase-chain",
+  "description": "Execute a chain of phases sequentially (e.g. 11→12→13). Phase N+1 is gated on phase N's *-SUMMARY.md existing (file_exists gate), matching the real tree's <N>-<slug>/ dir + -MM- suffix filename family.",
+  "parameters": {
+    "phases": [11, 12, 13],
+    "model": "{{ MODEL }}",
+    "variant": "{{ VARIANT }}"
+  },
+  "steps": [
+    {
+      "id": "phase-{{ phases[0] }}",
+      "action": "dispatch",
+      "phase": "{{ phases[0] }}",
+      "variant": "{{ variant }}",
+      "model": "{{ model }}"
+    },
+    {
+      "id": "phase-{{ phases[1] }}",
+      "action": "dispatch",
+      "phase": "{{ phases[1] }}",
+      "depends_on": ["phase-{{ phases[0] }}"],
+      "when": { "file_exists": ".planning/phases/{{ padded[phases[0]] }}/{{ padded[phases[0]] }}-SUMMARY.md" }
+    },
+    {
+      "id": "phase-{{ phases[2] }}",
+      "action": "dispatch",
+      "phase": "{{ phases[2] }}",
+      "depends_on": ["phase-{{ phases[1] }}"],
+      "when": { "file_exists": ".planning/phases/{{ padded[phases[1]] }}/{{ padded[phases[1]] }}-SUMMARY.md" }
+    }
+  ]
+}

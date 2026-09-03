@@ -1,0 +1,29 @@
+{
+  "name": "verify-gate",
+  "description": "Run dispatch, then verify the phase's *-VERIFICATION.md exists with 'VERIFIED' content before allowing the next phase (gate keeper). Step-inline file path so {{ padded }} resolves against the current step's phase.",
+  "parameters": {
+    "phase": 16
+  },
+  "steps": [
+    {
+      "id": "dispatch-phase",
+      "action": "dispatch",
+      "phase": "{{ phase }}",
+      "variant": "high"
+    },
+    {
+      "id": "verify-exists",
+      "action": "check_file",
+      "depends_on": ["dispatch-phase"],
+      "phase": "{{ phase }}",
+      "file": ".planning/phases/{{ padded }}/{{ padded }}-VERIFICATION.md",
+      "expect_content": "VERIFIED"
+    },
+    {
+      "id": "gate-pass",
+      "action": "send_telegram",
+      "depends_on": ["verify-exists"],
+      "message": "✅ Phase {{ phase }} verification PASSED — ready for next"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "cost-optimized-night",
+  "description": "Low-cost night dispatch (VARIANT=minimal) + telegram alert. NOTE: the 2am schedule itself is set externally via `hermes cron create '0 2 * * *' ...` — this workflow only runs the dispatch + notifies. notify-failed covers exit 124 (timeout); other non-zero exits are covered by the global RUNTIME=hermes alert hook in gsd-dispatch.sh.",
+  "parameters": {
+    "phase": 16,
+    "model": "{{ MODEL }}"
+  },
+  "steps": [
+    {
+      "id": "night-dispatch",
+      "action": "dispatch",
+      "phase": "{{ phase }}",
+      "variant": "minimal",
+      "model": "{{ model }}"
+    },
+    {
+      "id": "notify-complete",
+      "action": "send_telegram",
+      "depends_on": ["night-dispatch"],
+      "when": { "exit_code_last_step": 0 },
+      "message": "🌙 Night dispatch phase {{ phase }} complete (exit 0)"
+    },
+    {
+      "id": "notify-failed",
+      "action": "send_telegram",
+      "depends_on": ["night-dispatch"],
+      "when": { "exit_code_last_step": 124 },
+      "message": "❌ Night dispatch phase {{ phase }} TIMEOUT (exit 124)"
+    }
+  ]
+}

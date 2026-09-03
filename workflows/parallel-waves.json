@@ -1,0 +1,36 @@
+{
+  "name": "parallel-waves",
+  "description": "Execute multiple phases in parallel waves — wave1 runs concurrently, wave2 waits for both wave1 phases then runs concurrently. Demonstrates parallel fan-out (Promise.allSettled) + dependency waiting.",
+  "parameters": {
+    "wave1": [11, 12],
+    "wave2": [13, 14]
+  },
+  "steps": [
+    {
+      "id": "phase-{{ wave1[0] }}",
+      "action": "dispatch",
+      "phase": "{{ wave1[0] }}"
+    },
+    {
+      "id": "phase-{{ wave1[1] }}",
+      "action": "dispatch",
+      "phase": "{{ wave1[1] }}"
+    },
+    {
+      "id": "phase-{{ wave2[0] }}",
+      "action": "dispatch",
+      "phase": "{{ wave2[0] }}",
+      "depends_on": ["phase-{{ wave1[0] }}", "phase-{{ wave1[1] }}"]
+    },
+    {
+      "id": "phase-{{ wave2[1] }}",
+      "action": "dispatch",
+      "phase": "{{ wave2[1] }}",
+      "depends_on": ["phase-{{ wave1[0] }}", "phase-{{ wave1[1] }}"]
+    }
+  ],
+  "parallel": [
+    ["phase-{{ wave1[0] }}", "phase-{{ wave1[1] }}"],
+    ["phase-{{ wave2[0] }}", "phase-{{ wave2[1] }}"]
+  ]
+}
