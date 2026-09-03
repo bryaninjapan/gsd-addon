@@ -88,6 +88,7 @@ ScheduleWakeup({
 MODE              # 派工模式: research | plan | execute（預設）
 MODEL             # 士兵模型（環境變數）— 覆蓋 OpenCode 配置
 VARIANT           # 推理 effort: minimal | high（預設）| max
+RUNTIME           # 運行時: opencode（預設）| hermes（實驗性，Phase 17）
 SERVER_URL        # 共享 server 地址（設了就 attach）
 TARGET_DIR        # 跨項目派工的目標專案（預設=派工源）
 ```
@@ -107,6 +108,9 @@ MODEL="opencode-go/deepseek-v4-flash" ./scripts/gsd-dispatch.sh 8
 MODE=plan VARIANT=max ./scripts/gsd-dispatch.sh 5
 TARGET_DIR=/etf ./scripts/gsd-dispatch.sh 8 opencode-go/kimi-k2.6
 SERVER_URL=http://localhost:4096 ./scripts/gsd-dispatch.sh 3
+
+# Hermes 運行時（實驗性，Phase 17）
+RUNTIME=hermes MODE=execute ./scripts/gsd-dispatch.sh 17
 ```
 
 **設定 OpenCode 預設模型**：
@@ -152,7 +156,43 @@ RESEARCH.md   PLAN.md   代碼+tests  ✅
 | Claude Code | ✅ 原生 | ✅ | 生產 |
 | OpenCode | ⏳ 規劃 | ✅ | 生產 |
 | Codex | ⏳ 規劃 | ⏳ | 設計中 |
-| Hermes | ⏳ 規劃 | ⏳ | 設計中 |
+| Hermes | ✅ 原生 cron | ✅ (`RUNTIME=hermes`) | 實驗性（Phase 17） |
+
+Hermes 為個人 opt-in 實驗性運行時(CONTEXT D2),opencode 仍是預設。詳見
+[HERMES-RUNTIME-GUIDE.md](./HERMES-RUNTIME-GUIDE.md)。
+
+---
+
+## 🖥️ Hermes 派工 + 告警（Phase 17）
+
+`RUNTIME=hermes` 時派工完成/失敗自動發 telegram 通知(內建 alert hook,
+`HERMES_ALERT_ENABLED` 預設啟用):
+
+```bash
+RUNTIME=hermes MODE=execute ./scripts/gsd-dispatch.sh 17
+# dispatch 完成 → hermes send --to telegram "✅ Phase 17 dispatch COMPLETE"
+# dispatch 失敗 → hermes send --to telegram "❌ Phase 17 dispatch FAILED (exit N)"
+```
+
+Session-id 寫入 manifest `runtime_session_id`;`gsd-dispatch-finalize` 產出含 `runtime`
+欄位的 event YAML。複雜工作流(條件/平行/重試)與 ≥5 個範本見
+[HERMES-RUNTIME-GUIDE.md](./HERMES-RUNTIME-GUIDE.md)。
+
+---
+
+## 🖥️ 多機器派工（machines.json）
+
+`~/.config/gsd-addon/machines.json` 定義機器表(唯一全局位置);工作流 step 可指定
+`machine` 路由:
+
+```bash
+bash scripts/dispatch/machines.sh validate ~/.config/gsd-addon/machines.json
+bash scripts/dispatch/machines.sh validate ~/.config/gsd-addon/machines.json --list
+```
+
+`type: local` → 本機派工;`type: ssh` → SSH scaffold(Phase 17 dry-run,真實 VM 派工為
+Phase 18+ checkpoint)。ssh_key 不應 commit 到 repo。詳見
+[MACHINES-GUIDE.md](./MACHINES-GUIDE.md)。
 
 ---
 
