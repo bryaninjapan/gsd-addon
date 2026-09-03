@@ -1,53 +1,25 @@
 #!/usr/bin/env bash
 #
-# gsd-dispatch-hermes.sh — 軍師士兵派工腳本(Hermes runtime 專用,Phase 18)
-#
-# 純 bash,直接呼叫 `hermes chat`,不經 Node.js 適配層。Phase 18 拆分決策(D3):
-# OpenCode 與 Hermes 行為模型不同(idle watcher、session ID、model 讀取),強行
-# 共用一腳本是 Phase 17 bug 根源,故各自獨立、自給自足(接受重複邏輯)。
-#
-# 用法(MODE 必須顯式指定): MODE=plan|execute|check|... ./gsd-dispatch-hermes.sh <phase> [model]
-# 環境變數: MODE / MODEL / VARIANT(high|max|minimal) / TARGET_DIR / RUNTIME_DIR / DISPATCH_DRY_RUN
-#
-# 與 opencode 版差異:無 idle watcher/heartbeat(hermes --quiet 不寫 stdout);
-# 無獨立 debug log(hermes debug 在 ~/.hermes/logs/agent.log);model 讀 ~/.hermes/config.yaml;
-# manifest 多 runtime + runtime_session_id;exit code 轉發 hermes 原值(124/125 不適用)。
-#
+# gsd-dispatch-hermes.sh — 軍師士兵派工(Hermes runtime 專用,Phase 18)
+# 純 bash 直接呼叫 `hermes chat`(不經 Node.js)。差異:無 idle watcher/debug log,
+# model 讀 ~/.hermes/config.yaml,manifest 帶 runtime+runtime_session_id,exit 轉發原值。
+# 用法(MODE 必須顯式指定): MODE=plan|execute|... $0 <phase> [model]
 set -euo pipefail
 
-# ---- 參數 ----
 POSITIONAL=()
 for arg in "$@"; do
-  if [[ "$arg" == "--dry-run" ]]; then DISPATCH_DRY_RUN=1; else POSITIONAL+=("$arg"); fi
+  [[ "$arg" == "--dry-run" ]] && DISPATCH_DRY_RUN=1 || POSITIONAL+=("$arg")
 done
 PHASE="${POSITIONAL[0]:-}"
 CLI_MODEL="${POSITIONAL[1]:-}"
-
-show_usage() {
-  echo "用法: MODE=<mode> $0 <phase> [model]"
-  echo "  MODE=plan $0 18 | MODE=execute $0 18 | MODE=check $0 18 | MODE=verify $0 18"
-  echo "Hermes runtime: 無 idle watcher/Node;model 從 ~/.hermes/config.yaml 讀取"
-}
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then show_usage; exit 0; fi
-if [[ "${1:-}" == --* ]]; then
-  echo "✗ FAIL: 不接受旗標作為第一個參數: $1 (gsd-dispatch-hermes <phase> [model])"
-  exit 1
-fi
-if [[ -z "$PHASE" ]]; then show_usage; exit 1; fi
-if [[ ! "$PHASE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-  echo "✗ FAIL: PHASE 必須是數字 (例: 18、18.1),得到: $PHASE"
-  exit 1
-fi
-
-# ---- 環境驗證 ----
-if ! command -v hermes >/dev/null 2>&1; then
-  echo "✗ hermes CLI 未安裝 (HINT: https://hermes-agent.nousresearch.com;CLI 位於 ~/.local/bin/hermes)"
-  exit 127
-fi
+show_usage() { echo "用法: MODE=<mode> $0 <phase> [model]"; echo "  MODE=plan $0 18 | MODE=execute $0 18 | MODE=check $0 18 | MODE=verify $0 18"; }
+[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && { show_usage; exit 0; }
+[[ "${1:-}" == --* ]] && { echo "✗ FAIL: 不接受旗標作為第一個參數: $1"; exit 1; }
+[[ -z "$PHASE" ]] && { show_usage; exit 1; }
+[[ "$PHASE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "✗ FAIL: PHASE 必須是數字 (例: 18、18.1),得到: $PHASE"; exit 1; }
+command -v hermes >/dev/null 2>&1 || { echo "✗ hermes CLI 未安裝 (HINT: https://hermes-agent.nousresearch.com)"; exit 127; }
 HERMES_CONFIG="$HOME/.hermes/config.yaml"
 [[ -f "$HERMES_CONFIG" ]] || echo "⚠️  找不到 $HERMES_CONFIG,使用預設 model agnes-2.5-flash" >&2
-
-# ---- Model:CLI > ENV > ~/.hermes/config.yaml > 預設 ----
 read_hermes_config_model() {
   [[ -f "$HERMES_CONFIG" ]] || return 0
   python3 -c "
@@ -61,12 +33,9 @@ if [[ -n "$CLI_MODEL" ]]; then MODEL="$CLI_MODEL"
 elif [[ -n "${MODEL:-}" ]]; then MODEL="$MODEL"
 elif [[ -n "$(read_hermes_config_model)" ]]; then MODEL="$(read_hermes_config_model)"
 else MODEL="agnes-2.5-flash"; fi
-
 VARIANT="${VARIANT:-high}"
-case "$VARIANT" in high|max|minimal) ;; *) echo "✗ VARIANT 必須是 high、max 或 minimal,得到: $VARIANT"; exit 1;; esac
+[[ "$VARIANT" =~ ^(high|max|minimal)$ ]] || { echo "✗ VARIANT 必須是 high、max 或 minimal,得到: $VARIANT"; exit 1; }
 case "$VARIANT" in minimal) REASONING="low" ;; high) REASONING="medium" ;; max) REASONING="max" ;; esac
-
-# ---- MODE:實際派工必須顯式指定;DRY-RUN 允許默認 execute ----
 MODE="${MODE:-}"
 DISPATCH_DRY_RUN="${DISPATCH_DRY_RUN:-}"
 if [[ -z "$DISPATCH_DRY_RUN" ]] && [[ -z "$MODE" ]]; then
@@ -75,12 +44,8 @@ if [[ -z "$DISPATCH_DRY_RUN" ]] && [[ -z "$MODE" ]]; then
   exit 1
 fi
 MODE="${MODE:-execute}"
-case "$MODE" in
-  research|plan|check|revise|execute|code-review|verify|pattern-map) ;;
-  *) echo "✗ MODE 必須是 research|plan|check|revise|execute|code-review|verify|pattern-map,得到: $MODE"; exit 1 ;;
-esac
+[[ "$MODE" =~ ^(research|plan|check|revise|execute|code-review|verify|pattern-map)$ ]] || { echo "✗ MODE 無效: $MODE"; exit 1; }
 
-# ---- 專案 / 路徑解析 ----
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET_DIR="${TARGET_DIR:-${RUNTIME_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 LOG_DIR="${TARGET_DIR}/.planning/soldier-logs"
@@ -99,14 +64,8 @@ depth: ${DISPATCH_DEPTH}
 iteration: ${DISPATCH_ITERATION}
 max_iterations: ${DISPATCH_MAX_ITERATIONS}
 today: ${TODAY}"
-
 PROMPT_TEMPLATE="${PROMPTS_DIR}/${MODE}.md"
-if [[ ! -f "$PROMPT_TEMPLATE" ]]; then
-  echo "✗ 找不到 prompt 範本: $PROMPT_TEMPLATE"
-  exit 1
-fi
-
-# ---- 從 TARGET_DIR/.planning/ROADMAP.md 擷取 phase 段落 ----
+[[ -f "$PROMPT_TEMPLATE" ]] || { echo "✗ 找不到 prompt 範本: $PROMPT_TEMPLATE"; exit 1; }
 extract_phase_section() {
   local roadmap="${TARGET_DIR}/.planning/ROADMAP.md"
   [[ -f "$roadmap" ]] || { echo "(找不到 ${roadmap})"; return; }
@@ -118,7 +77,6 @@ extract_phase_section() {
   ' "$roadmap"
 }
 
-# ---- prompts/<mode>.md 範本 + 變數代換(用 python3 避免 sed 特殊字元問題) ----
 build_prompt() {
   TPL="$1" PHASE="$2" TARGET_DIR="$3" TODAY="$4" PHASE_SECTION="$5" \
   DEPTH="${DISPATCH_DEPTH}" ITERATION="${DISPATCH_ITERATION}" \
@@ -128,23 +86,16 @@ import os
 with open(os.environ["TPL"], "r") as f: text = f.read()
 phase = os.environ["PHASE"]
 padded = f"{int(phase):02d}" if phase.isdigit() else phase
-mapping = {
-    "PHASE": padded,
-    "TARGET_DIR": os.environ["TARGET_DIR"],
-    "TODAY": os.environ["TODAY"],
-    "PHASE_SECTION": os.environ["PHASE_SECTION"],
-    "DEPTH": os.environ["DEPTH"],
-    "ITERATION": os.environ["ITERATION"],
-    "MAX_ITERATIONS": os.environ["MAX_ITERATIONS"],
-    "CONFIG": os.environ["CONFIG_BLOCK"],
-}
+mapping = {"PHASE": padded, "TARGET_DIR": os.environ["TARGET_DIR"], "TODAY": os.environ["TODAY"],
+           "PHASE_SECTION": os.environ["PHASE_SECTION"], "DEPTH": os.environ["DEPTH"],
+           "ITERATION": os.environ["ITERATION"], "MAX_ITERATIONS": os.environ["MAX_ITERATIONS"],
+           "CONFIG": os.environ["CONFIG_BLOCK"]}
 for k, v in mapping.items():
     text = text.replace("{{"+k+"}}", v)
 print(text)
 '
 }
 
-# ---- 派工中央審計 manifest(Phase 9 schema + Phase 17 runtime 欄位)----
 write_manifest_start() {
   local git_before
   if git_before="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null)"; then git_before="$(printf '%s' "$git_before")"; else git_before="no-git"; fi
@@ -172,7 +123,6 @@ os.rename(tmp, mp)
     echo "⚠️  警告: 無法寫入 manifest start 段 ($MANIFEST_PATH)" >&2
   fi
 }
-
 write_manifest_end() {
   local mpath="${1:-$MANIFEST_PATH}" git_after
   if git_after="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null)"; then git_after="$(printf '%s' "$git_after")"; else git_after="no-git"; fi
@@ -204,21 +154,15 @@ os.rename(tmp, mp)
     echo "⚠️  警告: 無法寫入 manifest end 段 ($mpath)" >&2
   fi
 }
-
-# ---- 派工前檢查 ----
-if [[ ! -d "$TARGET_DIR" ]]; then echo "✗ FAIL: TARGET_DIR not found: $TARGET_DIR"; exit 1; fi
-if ! git -C "$TARGET_DIR" rev-parse --git-dir >/dev/null 2>&1; then echo "⚠️  Warning: TARGET_DIR 不是 git 倉庫: $TARGET_DIR" >&2; fi
-if [[ ! -f "$TARGET_DIR/.planning/ROADMAP.md" ]]; then
-  echo "✗ FAIL: 找不到 GSD 專案 (缺少 .planning/ROADMAP.md): $TARGET_DIR"; exit 1
-fi
+[[ -d "$TARGET_DIR" ]] || { echo "✗ FAIL: TARGET_DIR not found: $TARGET_DIR"; exit 1; }
+git -C "$TARGET_DIR" rev-parse --git-dir >/dev/null 2>&1 || echo "⚠️  Warning: TARGET_DIR 不是 git 倉庫: $TARGET_DIR" >&2
+[[ -f "$TARGET_DIR/.planning/ROADMAP.md" ]] || { echo "✗ FAIL: 找不到 GSD 專案 (缺少 .planning/ROADMAP.md): $TARGET_DIR"; exit 1; }
 PHASE_SECTION="$(extract_phase_section)"
 if [[ -z "${PHASE_SECTION//[[:space:]]/}" ]]; then
   AVAILABLE="$(grep -oE '^##+ Phase [0-9]+(\.[0-9]+)?' "$TARGET_DIR/.planning/ROADMAP.md" | grep -oE '[0-9]+(\.[0-9]+)?' | sort -u | tr '\n' ' ')"
   echo "✗ FAIL: Phase $PHASE 不在 ROADMAP 中: $TARGET_DIR/.planning/ROADMAP.md (可用: $AVAILABLE)"
   exit 1
 fi
-
-# ---- DISPATCH_DRY_RUN:解析驗證模式(不建目錄、不派工) ----
 if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   DRY_PROMPT="$(build_prompt "$PROMPT_TEMPLATE" "$PHASE" "$TARGET_DIR" "$TODAY" "$PHASE_SECTION")"
   echo "DRY_RUN: RUNTIME=hermes"
@@ -235,21 +179,17 @@ if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   exit 0
 fi
 
-# ---- 派工前置 ----
 mkdir -p "$LOG_DIR"
 write_manifest_start
 if GIT_BEFORE="$(git -C "$TARGET_DIR" rev-parse HEAD 2>/dev/null)"; then GIT_BEFORE="$(printf '%s' "$GIT_BEFORE")"; else GIT_BEFORE="no-git"; fi
-
 echo "════════════════════════════════════════════════════════"
 echo "  軍師士兵派工(Hermes)— Phase ${PHASE}"
 echo "  士兵模型 : ${MODEL}${VARIANT:+  (effort: ${VARIANT})}"
 echo "  目標專案 : ${TARGET_DIR}   起始提交 : ${GIT_BEFORE:0:8}"
 echo "  日誌落地 : ${LOG_FILE}"
-echo "────────────────────────────────────────────────────────"
 echo "  士兵執行中…(hermes 完成後整段寫入 log)"
 echo "════════════════════════════════════════════════════════"
 
-# ---- 派工:直接呼叫 hermes chat(純 bash,不經 Node.js)----
 FULL_PROMPT="$(build_prompt "$PROMPT_TEMPLATE" "$PHASE" "$TARGET_DIR" "$TODAY" "$PHASE_SECTION")"
 PROMPT_FILE="$(mktemp "${TMPDIR:-/tmp}/gsd-hermes-prompt.XXXXXX")"
 trap 'rm -f "$PROMPT_FILE"' EXIT
@@ -259,22 +199,15 @@ DISPATCH_RC=0
 run_soldier_hermes() {
   # --query-file 避免 argv escaping;--oneshot/--quiet/--source tool 避免 TTY spinner;
   # --yolo 避免 approval 卡住;--run-budget 對應硬性 timeout 語意。
-  RESULT="$(
-    cd "$TARGET_DIR" && hermes chat \
-      --query-file "$PROMPT_FILE" -m "$MODEL" --in "$TARGET_DIR" \
-      --oneshot --quiet --source tool --yolo --run-budget 3600 --reasoning "$REASONING" \
-      2>&1
-  )" || DISPATCH_RC=$?
+  RESULT="$(cd "$TARGET_DIR" && hermes chat \
+    --query-file "$PROMPT_FILE" -m "$MODEL" --in "$TARGET_DIR" \
+    --oneshot --quiet --source tool --yolo --run-budget 3600 --reasoning "$REASONING" 2>&1)" || DISPATCH_RC=$?
   # ANSI 清理 + 寫 soldier log(格式同 opencode)
   printf '%s\n' "$RESULT" | sed -E 's/\x1b\[[0-9;]*m//g; s/\x1b\[[0-9;]*[A-Za-z]//g' > "$LOG_FILE"
 }
 run_soldier_hermes
 
-# ---- Session ID:方法 1 RESULT grep,方法 2 agent.log fallback ----
-SESSION_ID="$(printf '%s\n' "$RESULT" | grep -m1 -oE 'session_id: [A-Za-z0-9_-]+' | sed 's/.*: //' || true)"
-if [[ -z "$SESSION_ID" ]]; then
-  SESSION_ID="$(printf '%s\n' "$RESULT" | grep -m1 -oE 'Session: +[A-Za-z0-9_-]+' | sed 's/.*: //' || true)"
-fi
+SESSION_ID="$(printf '%s\n' "$RESULT" | grep -m1 -oE '(session_id:|Session:)[[:space:]]+[A-Za-z0-9_-]+' | sed 's/.*:[[:space:]]*//' || true)"
 if [[ -z "$SESSION_ID" ]]; then
   SESSION_ID="$(grep "agent.turn_context" "$HOME/.hermes/logs/agent.log" 2>/dev/null \
     | grep "platform=cli" | tail -1 | grep -o 'session=[A-Za-z0-9_-]*' | cut -d= -f2)"
@@ -283,7 +216,6 @@ SESSION_ID="${SESSION_ID:-ses_unknown-$(date +%s)}"
 
 [[ $DISPATCH_RC -ne 0 ]] && echo "✗ hermes chat exited with code $DISPATCH_RC" >&2
 
-# ---- Liveness 檢查:log 檔大小 ----
 LOG_SIZE=$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)
 if [[ $LOG_SIZE -eq 0 ]]; then
   echo "✗ FAIL: log 檔 0 bytes — 士兵執行失敗或 process 被殺"
@@ -293,13 +225,11 @@ if [[ $LOG_SIZE -eq 0 ]]; then
 fi
 echo "✓ log 檔大小: $LOG_SIZE bytes"
 
-# ---- 軍師驗收材料 ----
 echo ""
 echo "── git diff --stat(軍師看改了什麼)──────────────────────"
 git -C "$TARGET_DIR" diff --stat --ignore-all-space "${GIT_BEFORE}" HEAD 2>/dev/null || echo "（git diff 逾時或失敗）"
 echo "── 新增的提交 ───────────────────────────────────────────"
 git -C "$TARGET_DIR" log --oneline "${GIT_BEFORE}..HEAD" 2>/dev/null || echo "（無新提交,或士兵未自動 commit）"
-
 echo ""
 OUT_GLOB="*-SUMMARY.md"
 [[ "$MODE" == "plan" ]] && OUT_GLOB="*-PLAN.md"
@@ -311,13 +241,11 @@ OUT_GLOB="*-SUMMARY.md"
 OUT_FILE="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name "$OUT_GLOB" 2>/dev/null | sort | head -1)"
 echo "── 士兵產出: ${OUT_FILE:-（未找到 ${OUT_GLOB},請查 log: ${LOG_FILE}）}"
 
-# ---- Telegram alert(Phase 17 遺產保留;best-effort)----
 if [[ $DISPATCH_RC -eq 0 ]]; then
   hermes send --to telegram "✓ [hermes] Phase ${PHASE} ${MODE} 完成 (session ${SESSION_ID})" >/dev/null 2>&1 || true
 else
   hermes send --to telegram "✗ [hermes] Phase ${PHASE} ${MODE} 失敗 (exit ${DISPATCH_RC})" >/dev/null 2>&1 || true
 fi
 
-# ---- 寫 manifest end 段後回傳派工結果 ----
 write_manifest_end
 exit "$DISPATCH_RC"
