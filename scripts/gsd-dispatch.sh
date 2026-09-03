@@ -218,6 +218,29 @@ case "$VARIANT" in
     exit 1
     ;;
 esac
+# ---- 派工配置傳遞(Phase 11 R3):解析並驗證 DISPATCH_DEPTH / ITERATION / MAX_ITERATIONS ----
+# DISPATCH_DEPTH:review 深度(quick/standard/deep,預設 standard)
+# DISPATCH_ITERATION:第 N 輪 check/review;未設定時依 phase 目錄既有版本化輸出自動推斷下一輪
+# DISPATCH_MAX_ITERATIONS:revision-loop 上限(預設 3)
+DISPATCH_DEPTH="${DISPATCH_DEPTH:-standard}"
+case "$DISPATCH_DEPTH" in
+  quick|standard|deep) ;;
+  *)
+    echo "✗ DISPATCH_DEPTH 必須是 quick、standard 或 deep,得到: $DISPATCH_DEPTH"
+    echo "HINT: DISPATCH_DEPTH=deep gsd-dispatch ${PHASE}  (預設 standard)"
+    exit 1
+    ;;
+esac
+if [[ -n "${DISPATCH_ITERATION:-}" ]] && ! echo "$DISPATCH_ITERATION" | grep -Eq '^[0-9]+$'; then
+  echo "✗ DISPATCH_ITERATION 必須是非負整數(第 N 輪 check/review),得到: $DISPATCH_ITERATION"
+  echo "HINT: 未設定時自動取 phase 目錄最高版本化輸出 +1(預設 1)"
+  exit 1
+fi
+DISPATCH_MAX_ITERATIONS="${DISPATCH_MAX_ITERATIONS:-3}"
+if ! echo "$DISPATCH_MAX_ITERATIONS" | grep -Eq '^[1-9][0-9]*$'; then
+  echo "✗ DISPATCH_MAX_ITERATIONS 必須是正整數(revision-loop 上限,預設 3),得到: $DISPATCH_MAX_ITERATIONS"
+  exit 1
+fi
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # 跨專案派工:被執行 phase 的目標專案(預設=自動偵測)
 # 解析順位(與 GSD Core 一致): TARGET_DIR(env) > RUNTIME_DIR > git 根目錄 > pwd
@@ -277,6 +300,22 @@ if [[ -z "$DISPATCH_DRY_RUN" ]] && [[ -z "$MODE" ]]; then
 fi
 # DRY-RUN 時提供默認值
 MODE="${MODE:-execute}"
+
+# R3.2:未顯式設定時,從 phase 目錄既有版本化輸出推斷下一輪(無則 1)
+if [[ -z "${DISPATCH_ITERATION:-}" ]]; then
+  DISPATCH_ITERATION="$(find "${TARGET_DIR}/.planning/phases" -path "*/${PHASE}-*" \
+    \( -name '*-PLAN-CHECK-[0-9]*.md' -o -name '*-REVIEW-[0-9]*.md' \) 2>/dev/null \
+    | grep -oE '(PLAN-CHECK|REVIEW)-[0-9]+\.md$' | grep -oE '[0-9]+' | sort -n | tail -1 || true)"
+  DISPATCH_ITERATION="${DISPATCH_ITERATION:-0}"
+  DISPATCH_ITERATION=$((DISPATCH_ITERATION + 1))
+fi
+CONFIG_BLOCK="mode: ${MODE}
+model: ${MODEL}
+variant: ${VARIANT:-high}
+depth: ${DISPATCH_DEPTH}
+iteration: ${DISPATCH_ITERATION}
+max_iterations: ${DISPATCH_MAX_ITERATIONS}
+today: ${TODAY}"
 
 # 選擇指令(GSD_COMMAND 僅供顯示/log 用,實際派工一律用 prompts/<mode>.md 範本)
 case "$MODE" in
@@ -373,6 +412,8 @@ extract_phase_section() {
 build_prompt() {
   local template="$1" phase="$2" target_dir="$3" today="$4" phase_section="$5"
   TPL="$template" PHASE="$phase" TARGET_DIR="$target_dir" TODAY="$today" PHASE_SECTION="$phase_section" \
+  DEPTH="${DISPATCH_DEPTH:-standard}" ITERATION="${DISPATCH_ITERATION:-1}" \
+  MAX_ITERATIONS="${DISPATCH_MAX_ITERATIONS:-3}" CONFIG_BLOCK="${CONFIG_BLOCK}" \
     python3 -c '
 import os
 with open(os.environ["TPL"], "r") as f:
@@ -381,6 +422,10 @@ text = text.replace("{{PHASE}}", os.environ["PHASE"])
 text = text.replace("{{TARGET_DIR}}", os.environ["TARGET_DIR"])
 text = text.replace("{{TODAY}}", os.environ["TODAY"])
 text = text.replace("{{PHASE_SECTION}}", os.environ["PHASE_SECTION"])
+text = text.replace("{{DEPTH}}", os.environ["DEPTH"])
+text = text.replace("{{ITERATION}}", os.environ["ITERATION"])
+text = text.replace("{{MAX_ITERATIONS}}", os.environ["MAX_ITERATIONS"])
+text = text.replace("{{CONFIG}}", os.environ["CONFIG_BLOCK"])
 print(text)
 '
 }
@@ -554,6 +599,10 @@ if [[ -n "${DISPATCH_DRY_RUN:-}" ]]; then
   echo "DRY_RUN: IDLE_TIMEOUT=$DISPATCH_IDLE_TIMEOUT"
   echo "DRY_RUN: PHASE=$PHASE"
   echo "DRY_RUN: MODE=$MODE"
+  echo "DRY_RUN: DEPTH=$DISPATCH_DEPTH"
+  echo "DRY_RUN: ITERATION=$DISPATCH_ITERATION"
+  echo "DRY_RUN: MAX_ITERATIONS=$DISPATCH_MAX_ITERATIONS"
+  echo "DRY_RUN: CONFIG_BLOCK_LINES=$(printf '%s\n' "$CONFIG_BLOCK" | grep -c '')"
   echo "DRY_RUN: PHASE_SECTION_LINES=$(printf '%s\n' "$PHASE_SECTION" | grep -c '')"
   DRY_PROMPT="$(build_prompt "$PROMPT_TEMPLATE" "$PHASE" "$TARGET_DIR" "$TODAY" "$PHASE_SECTION")"
   echo "DRY_RUN: PROMPT_TEMPLATE=$PROMPT_TEMPLATE"
@@ -724,7 +773,7 @@ if [[ "$MODE" == "plan" ]]; then
   fi
 elif [[ "$MODE" == "check" ]]; then
   echo "── 士兵產出的 PLAN-CHECK.md(軍師讀結論)─────────────────"
-  CHECK_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name '*-PLAN-CHECK.md' 2>/dev/null | sort)"
+  CHECK_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name '*-PLAN-CHECK*.md' 2>/dev/null | sort)"
   if [[ -n "$CHECK_FILES" ]]; then
     echo "$CHECK_FILES" | sed "s#^#找到: #; s#${PROJECT_DIR}/##"
   else
@@ -749,7 +798,7 @@ elif [[ "$MODE" == "research" ]]; then
   fi
 elif [[ "$MODE" == "code-review" ]]; then
   echo "── 士兵產出的 REVIEW.md(軍師讀結論)──────────────────────"
-  REVIEW_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name '*-REVIEW.md' 2>/dev/null | sort)"
+  REVIEW_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name '*-REVIEW*.md' 2>/dev/null | sort)"
   if [[ -n "$REVIEW_FILES" ]]; then
     echo "$REVIEW_FILES" | sed "s#^#找到: #; s#${PROJECT_DIR}/##"
   else
