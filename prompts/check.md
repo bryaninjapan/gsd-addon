@@ -39,7 +39,7 @@ Do NOT check whether the code has been written yet — this is pre-execution, st
 
 Before writing the report, prepend this YAML frontmatter to the top of the file (gsd-core consumption requirement):
 ---
-status: issues_found | verification_passed
+status: <write exactly one of: issues_found | verification_passed>
 blockers: N
 warnings: M
 info: K

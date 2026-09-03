@@ -25,7 +25,7 @@ canon() {
 run_dry() {
   local dir="$1" phase="${2:-1}"
   shift 2
-  ( cd "$dir" && env -u RUNTIME_DIR -u TARGET_DIR "$@" DISPATCH_DRY_RUN=1 bash "$SCRIPT" "$phase" 2>&1 )
+  ( cd "$dir" && env -u RUNTIME_DIR -u TARGET_DIR -u MODE "$@" DISPATCH_DRY_RUN=1 bash "$SCRIPT" "$phase" 2>&1 )
 }
 
 pass() { echo "PASS: $1"; PASS_COUNT=$((PASS_COUNT + 1)); }

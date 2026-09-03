@@ -231,8 +231,8 @@ case "$DISPATCH_DEPTH" in
     exit 1
     ;;
 esac
-if [[ -n "${DISPATCH_ITERATION:-}" ]] && ! echo "$DISPATCH_ITERATION" | grep -Eq '^[0-9]+$'; then
-  echo "✗ DISPATCH_ITERATION 必須是非負整數(第 N 輪 check/review),得到: $DISPATCH_ITERATION"
+if [[ -n "${DISPATCH_ITERATION:-}" ]] && ! echo "$DISPATCH_ITERATION" | grep -Eq '^[1-9][0-9]*$'; then
+  echo "✗ DISPATCH_ITERATION 必須是正整數(第 N 輪 check/review，最小 1),得到: $DISPATCH_ITERATION"
   echo "HINT: 未設定時自動取 phase 目錄最高版本化輸出 +1(預設 1)"
   exit 1
 fi
@@ -301,13 +301,15 @@ fi
 # DRY-RUN 時提供默認值
 MODE="${MODE:-execute}"
 
-# R3.2:未顯式設定時,從 phase 目錄既有版本化輸出推斷下一輪(無則 1)
-if [[ -z "${DISPATCH_ITERATION:-}" ]]; then
+# R3.2:未顯式設定時,從 phase 目錄既有版本化輸出推斷下一輪(無則 1)——僅限 check/code-review modes
+if [[ -z "${DISPATCH_ITERATION:-}" ]] && [[ "$MODE" =~ ^(check|code-review)$ ]]; then
   DISPATCH_ITERATION="$(find "${TARGET_DIR}/.planning/phases" -path "*/${PHASE}-*" \
     \( -name '*-PLAN-CHECK-[0-9]*.md' -o -name '*-REVIEW-[0-9]*.md' \) 2>/dev/null \
     | grep -oE '(PLAN-CHECK|REVIEW)-[0-9]+\.md$' | grep -oE '[0-9]+' | sort -n | tail -1 || true)"
   DISPATCH_ITERATION="${DISPATCH_ITERATION:-0}"
   DISPATCH_ITERATION=$((DISPATCH_ITERATION + 1))
+elif [[ -z "${DISPATCH_ITERATION:-}" ]]; then
+  DISPATCH_ITERATION="${DISPATCH_ITERATION:-1}"
 fi
 CONFIG_BLOCK="mode: ${MODE}
 model: ${MODEL}
@@ -418,7 +420,9 @@ build_prompt() {
 import os
 with open(os.environ["TPL"], "r") as f:
     text = f.read()
-text = text.replace("{{PHASE}}", os.environ["PHASE"])
+phase = os.environ["PHASE"]
+padded_phase = f"{int(phase):02d}" if phase.isdigit() else phase
+text = text.replace("{{PHASE}}", padded_phase)
 text = text.replace("{{TARGET_DIR}}", os.environ["TARGET_DIR"])
 text = text.replace("{{TODAY}}", os.environ["TODAY"])
 text = text.replace("{{PHASE_SECTION}}", os.environ["PHASE_SECTION"])

@@ -43,7 +43,7 @@ Classify every issue as:
 
 Before writing the report, prepend this YAML frontmatter to the top of the file (gsd-core consumption requirement; `status: clean` is the pass value for gsd-core's execute-phase gate):
 ---
-status: clean | issues_found
+status: <write exactly one of: clean | issues_found>
 files_reviewed: N
 critical: C
 high: H

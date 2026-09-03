@@ -113,7 +113,7 @@ SUMMARY.md must start with this YAML frontmatter (gsd-core consumption requireme
 ---
 phase: <phase-slug>
 plan: <NN> 或 combined
-status: complete | halted
+status: complete | halted  # write exactly one of these two values
 key-files:
   created: [list]
   modified: [list]
