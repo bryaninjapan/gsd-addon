@@ -747,7 +747,7 @@ Phase 17 已建立 `machines.sh` scaffold 和 `machines.json` schema。
 | Dispatch Central Audit Log — Central Repo | 11 | 2026-09-05 | — | ⏳ 待執行 |
 | OpenCode/Codex ScheduleWakeup | 16 | 2026-10-31 | — | ⏳ 待執行 |
 | Hermes 工作流集成 | 17 | 2026-11-30 | 2026-09-04 | ✅ 完成（提前）|
-| Dispatch Script Split | 18 | 2026-09-06 | — | 📋 待執行 |
+| Dispatch Script Split | 18 | 2026-09-06 | 2026-09-05 | ✅ 完成 |
 
 ---
 
