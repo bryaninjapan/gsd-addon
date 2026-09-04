@@ -12,9 +12,10 @@ for arg in "$@"; do
 done
 PHASE="${POSITIONAL[0]:-}"
 CLI_MODEL="${POSITIONAL[1]:-}"
-show_usage() { echo "用法: MODE=<mode> $0 <phase> [model]"; echo "  MODE=plan $0 18 | MODE=execute $0 18 | MODE=check $0 18 | MODE=verify $0 18"; }
+show_usage() { echo "用法: MODE=<mode> $0 [--dry-run] <phase> [model]"; echo "  MODE=plan $0 18 | MODE=execute $0 18 | --dry-run $0 18"; }
 [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && { show_usage; exit 0; }
-[[ "${1:-}" == --* ]] && { echo "✗ FAIL: 不接受旗標作為第一個參數: $1"; exit 1; }
+# MEDIUM 1 fix: exempt --dry-run from the "no flags in first position" guard (already stripped by loop above)
+[[ "${1:-}" == --* && "${1:-}" != "--dry-run" ]] && { echo "✗ FAIL: 不接受旗標作為第一個參數: $1"; exit 1; }
 [[ -z "$PHASE" ]] && { show_usage; exit 1; }
 [[ "$PHASE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "✗ FAIL: PHASE 必須是數字 (例: 18、18.1),得到: $PHASE"; exit 1; }
 command -v hermes >/dev/null 2>&1 || { echo "✗ hermes CLI 未安裝 (HINT: https://hermes-agent.nousresearch.com)"; exit 127; }
@@ -218,9 +219,10 @@ SESSION_ID="${SESSION_ID:-ses_unknown-$(date +%s)}"
 
 [[ $DISPATCH_RC -ne 0 ]] && echo "✗ hermes chat exited with code $DISPATCH_RC" >&2
 
-LOG_SIZE=$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)
-if [[ $LOG_SIZE -eq 0 ]]; then
-  echo "✗ FAIL: log 檔 0 bytes — 士兵執行失敗或 process 被殺"
+# HIGH fix: compute LOG_SIZE before ANSI-cleaned output to detect truly empty result (e.g. hermes exit 0 with no output)
+LOG_SIZE="${#RESULT}"
+if [[ $DISPATCH_RC -eq 0 && -z "$RESULT" ]]; then
+  echo "✗ FAIL: hermes returned exit 0 but empty output — soldier produced nothing"
   echo "  檔案: $LOG_FILE"
   write_manifest_end
   exit 1
@@ -246,9 +248,9 @@ echo "── 士兵產出: ${OUT_FILE:-（未找到 ${OUT_GLOB},請查 log: ${LO
 SUMMARY="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name '*-SUMMARY.md' 2>/dev/null | head -1)"
 
 if [[ $DISPATCH_RC -eq 0 ]]; then
-  hermes send --to telegram "✓ [hermes] Phase ${PHASE} ${MODE} 完成 (session ${SESSION_ID})" >/dev/null 2>&1 || true
+  hermes send --to telegram "✓ [hermes] Phase ${PHASE} ${MODE} 完成 (session ${SESSION_ID})" >/dev/null 2>&1 || echo "⚠️ hermes telegram alert failed" >> "$LOG_FILE"
 else
-  hermes send --to telegram "✗ [hermes] Phase ${PHASE} ${MODE} 失敗 (exit ${DISPATCH_RC})" >/dev/null 2>&1 || true
+  hermes send --to telegram "✗ [hermes] Phase ${PHASE} ${MODE} 失敗 (exit ${DISPATCH_RC})" >/dev/null 2>&1 || echo "⚠️ hermes telegram alert failed (dispatch already failed)" >> "$LOG_FILE"
 fi
 
 write_manifest_end
