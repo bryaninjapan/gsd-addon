@@ -726,6 +726,43 @@ Plans:
 
 ---
 
+## Phase 19: Real Hermes Dispatch Verification
+
+**目標**: 驗證 gsd-dispatch-hermes.sh 真實派工運作（運行時級驗證）
+
+**背景**: Phase 18 確認代碼級獨立性。Phase 19 驗證實際運作（hermes 派工端到端、manifest 記錄正確、exit codes 正常轉發）。
+
+**時間**: 2026-09-05+ （預估 1-2 天）
+
+**狀態**: 📋 待規劃
+
+### 預期交付物
+
+#### 19.1 Real Hermes Dispatch Execution
+- [ ] 真實 hermes 環境執行派工（MODE=plan/execute/verify）
+- [ ] 驗證 manifest 正確記錄（runtime: hermes + runtime_session_id）
+- [ ] 驗證 exit codes 正確轉發
+- [ ] 驗證 session ID 捕獲（RESULT grep + agent.log fallback）
+
+#### 19.2 Error Path Verification
+- [ ] 空輸出失敗路徑（dispatch_rc=1 before manifest write）
+- [ ] Telegram alert 在失敗時正常發送
+- [ ] finalize.sh 正確推斷失敗狀態
+
+#### 19.3 Finalize Integration
+- [ ] gsd-dispatch-finalize 正確讀取 hermes manifest
+- [ ] 生成正確的 event YAML（status: failed/completed）
+- [ ] git before/after 正確記錄
+
+### Phase 19 成功標準
+
+- [ ] Real hermes dispatch 可完整執行
+- [ ] Manifest 記錄完整且準確
+- [ ] finalize 正確推斷派工狀態
+- [ ] Exit codes 全程保留
+
+---
+
 ## 關於多機器派工（原 Phase 17 規劃）
 
 Phase 17 已建立 `machines.sh` scaffold 和 `machines.json` schema。
@@ -748,6 +785,7 @@ Phase 17 已建立 `machines.sh` scaffold 和 `machines.json` schema。
 | OpenCode/Codex ScheduleWakeup | 16 | 2026-10-31 | — | ⏳ 待執行 |
 | Hermes 工作流集成 | 17 | 2026-11-30 | 2026-09-04 | ✅ 完成（提前）|
 | Dispatch Script Split | 18 | 2026-09-06 | 2026-09-05 | ✅ 完成 |
+| Real Hermes Dispatch Verification | 19 | 2026-09-07 | — | 📋 待執行 |
 
 ---
 
