@@ -224,6 +224,7 @@ LOG_SIZE="${#RESULT}"
 if [[ $DISPATCH_RC -eq 0 && -z "$RESULT" ]]; then
   echo "✗ FAIL: hermes returned exit 0 but empty output — soldier produced nothing"
   echo "  檔案: $LOG_FILE"
+  DISPATCH_RC=1  # HIGH fix (iteration 3): set exit code before manifest to avoid phantom success
   write_manifest_end
   exit 1
 fi
