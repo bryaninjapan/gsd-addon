@@ -112,6 +112,7 @@ manifest = {
     "runtime": "hermes",
     "timestamp_start": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
     "soldier_log": os.path.relpath(os.environ["LOG_FILE"], tgt),
+    # Issue 5: hermes uses --run-budget 3600 (no idle watcher), so no timeout_hard/timeout_idle fields
     "debug_log": "", "git_before": os.environ["GIT_BEFORE"],
     "status": "in_progress", "finalized": False,
 }
@@ -209,8 +210,9 @@ run_soldier_hermes
 
 SESSION_ID="$(printf '%s\n' "$RESULT" | grep -m1 -oE '(session_id:|Session:)[[:space:]]+[A-Za-z0-9_-]+' | sed 's/.*:[[:space:]]*//' || true)"
 if [[ -z "$SESSION_ID" ]]; then
+  # Issue 2: Fallback to agent.log; subshell contains all failures, so $SESSION_ID becomes empty if grep/pipe chain fails (safe under set -e)
   SESSION_ID="$(grep "agent.turn_context" "$HOME/.hermes/logs/agent.log" 2>/dev/null \
-    | grep "platform=cli" | tail -1 | grep -o 'session=[A-Za-z0-9_-]*' | cut -d= -f2)"
+    | grep "platform=cli" | tail -1 | grep -o 'session=[A-Za-z0-9_-]*' | cut -d= -f2)" || SESSION_ID=""
 fi
 SESSION_ID="${SESSION_ID:-ses_unknown-$(date +%s)}"
 
@@ -240,6 +242,8 @@ OUT_GLOB="*-SUMMARY.md"
 [[ "$MODE" == "pattern-map" ]] && OUT_GLOB="*-PATTERNS.md"
 OUT_FILE="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name "$OUT_GLOB" 2>/dev/null | sort | head -1)"
 echo "── 士兵產出: ${OUT_FILE:-（未找到 ${OUT_GLOB},請查 log: ${LOG_FILE}）}"
+# Issue 1 & 4 fix: Set SUMMARY from OUT_FILE for manifest (same as opencode.sh L840)
+SUMMARY="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name '*-SUMMARY.md' 2>/dev/null | head -1)"
 
 if [[ $DISPATCH_RC -eq 0 ]]; then
   hermes send --to telegram "✓ [hermes] Phase ${PHASE} ${MODE} 完成 (session ${SESSION_ID})" >/dev/null 2>&1 || true
