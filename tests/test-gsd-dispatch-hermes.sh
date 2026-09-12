@@ -31,6 +31,9 @@ cat > "$STUB_BIN/hermes" <<'EOF'
 #!/bin/bash
 case "$*" in
   *"chat"*)
+    if [[ "${CHAT_EMPTY:-0}" == "1" ]]; then
+      exit "${CHAT_EXIT:-0}"        # 模擬 hermes 回傳 exit 0 但完全無輸出
+    fi
     if [[ "${CHAT_SESSION:-yes}" == "yes" ]]; then echo "session_id: 20260904_stub_$$"; fi
     echo "PONG"
     exit "${CHAT_EXIT:-0}"
@@ -234,6 +237,44 @@ if [[ $RC -eq 3 ]] && grep -q '"exit_code": 3' "$HM" && grep -q '"status": "fail
   pass "exit-code: hermes chat exit 3 forwarded (RC=3, manifest failed)"
 else
   fail "exit-code: rc=$RC manifest=$HM"
+fi
+
+# ---------- 7. Empty-output failure path (Phase 18 VERIFICATION open item) ----------
+# 7a. hermes 回 exit 0 但完全無輸出 → script 設 dispatch_rc=1 並 exit 1(捕獲輸出,不用 --dry-run/|| true)
+rm -rf "$FIX/.planning/soldier-logs"
+OUT="$( cd "$FIX" && env -u RUNTIME_DIR HOME="$FAKE_HOME" TARGET_DIR="$FIX" \
+  MODE=execute CHAT_EMPTY=1 CHAT_EXIT=0 bash "$SCRIPT" 18 2>&1 )"
+RC=$?
+if [[ $RC -eq 1 ]] && grep -q 'FAIL: hermes returned exit 0 but empty output' <<< "$OUT"; then
+  pass "empty-output: exit 0 + no output → process exit 1 with FAIL message"
+else
+  fail "empty-output: rc=$RC out=$(echo "$OUT" | tail -1)"
+fi
+
+# 7b. 最新 manifest 記錄 exit_code:1 + status:failed
+HM="$(latest_manifest)"
+if [[ -n "$HM" ]] && grep -q '"exit_code": 1' "$HM" && grep -q '"status": "failed"' "$HM"; then
+  pass "empty-output: manifest exit_code=1 + status=failed"
+else
+  fail "empty-output: manifest not failed, manifest=$HM"
+fi
+
+# 7c. 時序契約:DISPATCH_RC=1 在 write_manifest_end 之前設定 → 可觀察結果 = process exit 1
+#     + manifest exit_code:1 + status:failed 三者同時成立(manifest 無 dispatch_rc 欄位,勿斷言)
+if [[ $RC -eq 1 ]] && [[ -n "$HM" ]] \
+   && grep -q '"exit_code": 1' "$HM" && grep -q '"status": "failed"' "$HM"; then
+  pass "empty-output: timing contract — exit 1 + manifest exit_code:1/status:failed hold together"
+else
+  fail "empty-output: timing contract broken (rc=$RC manifest=$HM)"
+fi
+
+# 7d. 空輸出時 soldier_log 存在但內容 ≤1 byte(printf '%s\n' "" 只產生換行)
+SOLDIER_LOG="$(python3 -c "import json,sys;print(json.load(open('$HM'))['soldier_log'])" 2>/dev/null)"
+LOG_PATH="$FIX/$SOLDIER_LOG"
+if [[ -n "$SOLDIER_LOG" ]] && [[ -f "$LOG_PATH" ]] && [[ "$(wc -c < "$LOG_PATH")" -le 1 ]]; then
+  pass "empty-output: soldier log written with ≤1 byte"
+else
+  fail "empty-output: soldier log missing or non-empty ($LOG_PATH)"
 fi
 
 echo ""
