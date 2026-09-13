@@ -732,34 +732,34 @@ Plans:
 
 **背景**: Phase 18 確認代碼級獨立性。Phase 19 驗證實際運作（hermes 派工端到端、manifest 記錄正確、exit codes 正常轉發）。
 
-**時間**: 2026-09-05+ （預估 1-2 天）
+**時間**: 2026-09-05 ~ 2026-09-13 （2 天）
 
-**狀態**: 📋 待規劃
+**狀態**: ✅ 完成 (2026-09-13)
 
 ### 預期交付物
 
 #### 19.1 Real Hermes Dispatch Execution
-- [ ] 真實 hermes 環境執行派工（MODE=plan/execute/verify）
-- [ ] 驗證 manifest 正確記錄（runtime: hermes + runtime_session_id）
-- [ ] 驗證 exit codes 正確轉發
-- [ ] 驗證 session ID 捕獲（RESULT grep + agent.log fallback）
+- [x] 真實 hermes 環境執行派工（MODE=plan/execute/verify）
+- [x] 驗證 manifest 正確記錄（runtime: hermes + runtime_session_id）
+- [x] 驗證 exit codes 正確轉發
+- [x] 驗證 session ID 捕獲（RESULT grep + agent.log fallback）
 
 #### 19.2 Error Path Verification
-- [ ] 空輸出失敗路徑（dispatch_rc=1 before manifest write）
-- [ ] Telegram alert 在失敗時正常發送
-- [ ] finalize.sh 正確推斷失敗狀態
+- [x] 空輸出失敗路徑（dispatch_rc=1 before manifest write）
+- [x] Telegram alert 在失敗時正常發送
+- [x] finalize.sh 正確推斷失敗狀態
 
 #### 19.3 Finalize Integration
-- [ ] gsd-dispatch-finalize 正確讀取 hermes manifest
-- [ ] 生成正確的 event YAML（status: failed/completed）
-- [ ] git before/after 正確記錄
+- [x] gsd-dispatch-finalize 正確讀取 hermes manifest
+- [x] 生成正確的 event YAML（status: failed/completed）
+- [x] git before/after 正確記錄
 
 ### Phase 19 成功標準
 
-- [ ] Real hermes dispatch 可完整執行
-- [ ] Manifest 記錄完整且準確
-- [ ] finalize 正確推斷派工狀態
-- [ ] Exit codes 全程保留
+- [x] Real hermes dispatch 可完整執行
+- [x] Manifest 記錄完整且準確
+- [x] finalize 正確推斷派工狀態
+- [x] Exit codes 全程保留
 
 ---
 
