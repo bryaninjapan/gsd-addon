@@ -5,7 +5,7 @@
 **Initiative**: Unified dispatch, test orchestration, and dynamic scheduling across GSD runtimes  
 **Scope**: Complete test framework + dispatch system + multi-runtime scheduling support  
 **Timeline**: 2 milestones, 4 phases  
-**Status**: ✅ Phase 1-18 Complete | Phase 19: Real Hermes Dispatch Verification（待執行）
+**Status**: ✅ Phase 1-19 Complete | Phase 19: Real Hermes Dispatch Verification（✅ 完成 2026-09-13）
 **GitHub**: https://github.com/bryaninjapan/gsd-addon  
 
 ---
@@ -183,9 +183,9 @@ MODE=verify ./scripts/gsd-dispatch.sh 16.1
 | ✅ 完成 | `gsd-dispatch.sh` shim 路由（RUNTIME=hermes→hermes.sh，其他→opencode.sh） |
 | ✅ 完成 | hermes.cjs 移入 `scripts/dispatch/archive/`（test-hermes-workflow.sh 11/11 保留） |
 | ✅ 完成 | Phase 18 文件（QUICK-GUIDE、DEVELOPMENT-WORKFLOW）+ install.sh opencode 命令 |
-| ⏳ 待執行 | Phase 19：真實 hermes dispatch 驗證（D6 Option B CHOSEN） |
+| ✅ 完成 | **Phase 19**：真實 hermes dispatch 驗證（D6 Option B CHOSEN）— error-path（Wave 1）+ 真實 hermes v0.21.2 三 mode dispatch + finalize integration（Wave 2），2026-09-13 完成 |
 
-詳見 [Phase 18 CONTEXT](.planning/phases/18-dispatch-script-split/18-CONTEXT.md)。
+詳見 [Phase 18 CONTEXT](.planning/phases/18-dispatch-script-split/18-CONTEXT.md) 與 [Phase 19](.planning/phases/19-real-hermes-dispatch-verification/)。
 
 ---
 
@@ -220,9 +220,10 @@ MODE=verify ./scripts/gsd-dispatch.sh 16.1
 
 ## 下一步
 
-**Phase 11** (當前): 開始派工規劃與執行  
+**Phase 11** (待執行): Dispatch Central Audit Log — Central Repo  
 **Phase 12** (09-10+): 依 Phase 11 完成情況開始  
 **Phase 13** (09-17+): 依 Phase 12 完成情況開始  
 **Phase 14+**: 派工系統後續用途（Dispatch Audit 等）  
+**Phase 19** ✅: Real Hermes Dispatch Verification（2026-09-13 完成）  
 
 見 [ROADMAP.md](./ROADMAP.md) 詳細計畫。

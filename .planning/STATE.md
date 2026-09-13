@@ -1,23 +1,23 @@
 ---
-phase: "18"
+phase: "19"
 plan: "01"
 status: "Complete"
-milestone: "Dispatch Script Split"
-milestone_status: "Phase 18 Complete — Dispatch Script Split (hermes/opencode independence)"
-last_activity: "2026-09-05"
+milestone: "Real Hermes Dispatch Verification"
+milestone_status: "Phase 19 Complete — Real Hermes Dispatch Verification (error path + real dispatch + finalize integration)"
+last_activity: "2026-09-13"
 ---
 
 # GSD Addon — State
 
 **Current Milestone**: 2 🔄 Executing — Dispatch Central Audit Log System (Phase 9-11)  
-**Current Phase**: 09 — Dispatch Central Audit Log — Tracer 🔄 **EXECUTING** (Wave 1)
-**Current Plan**: 09-01-PLAN.md (research + planning phase)
-**Status**: Phase 8 verified ✓ → Phase 9 Wave 1 research + planning in progress
-**Last Activity**: 2026-08-24
+**Current Phase**: 19 — Real Hermes Dispatch Verification ✅ **COMPLETE** (2026-09-13)
+**Current Plan**: 19-02-PLAN.md (Wave 2: Real Dispatch + Finalize) — complete
+**Status**: Phase 18 ✅ → Phase 19 ✅ (error path + real hermes dispatch verified)
+**Last Activity**: 2026-09-13
 
 ## Current Position
 
-Milestone 1.2 complete + Phase 6-8 complete (Advanced Dispatch) → Milestone 2 Planning (Phase 9-11):
+Phase 17 (Hermes 集成) + Phase 18 (Dispatch Script Split) + Phase 19 (Real Hermes Dispatch Verification) complete → Milestone 2:
 - Phase 02 ✅: Core Timeout Hardening
 - Phase 03 ✅: Source/Install Drift Fix
 - Phase 04 ✅: Retry Wrapper Implementation
@@ -25,7 +25,11 @@ Milestone 1.2 complete + Phase 6-8 complete (Advanced Dispatch) → Milestone 2 
 - Phase 06 ✅: Debug Tool (Layer 1-4) + Layer 5 Diagnosis
 - Phase 07 ✅: Cross-Runtime Dispatch Robustness (complete + verified)
 - Phase 08 ✅: Dispatch Reliability Hardening (Wave 1-2) — commit e034ccb
-- **Phase 09 🔄**: Dispatch Central Audit Log — Tracer (planning)
+- Phase 09 ✅: Dispatch Central Audit Log — Tracer (complete)
+- Phase 10 ✅: Dispatch Audit System — Hardening (complete)
+- Phase 17 ✅: Hermes 工作流集成 (complete)
+- Phase 18 ✅: Dispatch Script Split (hermes/opencode independence)
+- **Phase 19 ✅**: Real Hermes Dispatch Verification (2026-09-13) — error-path (Wave 1) + real hermes plan/execute/verify on fixture + finalize integration (Wave 2)
 
 ## Phase 08 Complete ✅ VERIFIED
 
@@ -90,6 +94,11 @@ Phase 07 deliverables:
 | 06 | ✅ Complete (2026-08-20) | ✅ Layer 1-4 | 4 | Chain + Debug tool |
 | 07 | ✅ Complete (2026-08-20) | ✅ 44/44 + E2E | 11 | Dispatch robustness |
 | 08 | ✅ Complete (2026-08-21) | ✅ Wave 1-2 | 2 | Debug + pattern-map + idle timeout |
+| 09 | ✅ Complete (2026-08-27) | ✅ 77/77 | 5 | Dispatch Central Audit Log — Tracer |
+| 10 | ✅ Complete (2026-09-02) | ✅ +18 net-new | 2 | Dispatch Audit — Hardening |
+| 17 | ✅ Complete (2026-09-04) | ✅ 3 bugs fixed | — | Hermes 工作流集成 |
+| 18 | ✅ Complete (2026-09-05) | ✅ 94/94 + auxiliary | 8 | Dispatch Script Split |
+| **19** | ✅ **Complete (2026-09-13)** | ✅ **17/17 + 12/12 + real E2E** | **4** | **Real Hermes Dispatch Verification** |
 | **Milestone 1.2** | ✅ **Complete** | ✅ **27/27 passed** | **22 commits** | Resilience + Retry |
 | **Cumulative** | ✅ **1.2+Phase 7-8** | ✅ **71+/71 passed** | **35 commits** | Dispatch hardening |
 
@@ -154,3 +163,9 @@ Phase 07 deliverables:
   - Milestone 2 status updated: "Executing"
   - All GSD status updated to reflect Phase 9 start
   - Ready for research dispatch
+- 2026-09-05: **Phase 18 Complete** — Dispatch Script Split (hermes/opencode independence) + Phase 19 planned (Wave 1 error path + Wave 2 real dispatch)
+- 2026-09-13: **Phase 19 Complete** — Real Hermes Dispatch Verification
+  - Wave 1 (19-01): empty-output failure regression (CHAT_EMPTY stub, 17/17 PASS) + error-path E2E (exit 1 manifest, Telegram ✗/✓ contrast, finalize failed inference) — commits 097c106, 7814980
+  - Wave 2 (19-02): real hermes v0.21.2 dispatch (MODE=plan/execute/verify) on disposable fixture — all exit 0, manifest runtime=hermes + real non-sentinel runtime_session_id (3/3), exit codes forwarded, git before/after valid (execute manifest shows 2-commit growth)
+  - Finalize integration: hermes manifest → event YAML (runtime: hermes, real session, final_status success/failed), non-dry-run write + finalized:true stamp
+  - Human checkpoint: real Telegram delivery — `hermes send` exited 0 on all 3 real dispatches; actual third-party delivery awaiting human confirmation
