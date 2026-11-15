@@ -2,22 +2,22 @@
 phase: "19"
 plan: "01"
 status: "Complete"
-milestone: "Real Hermes Dispatch Verification"
-milestone_status: "Phase 19 Complete — Real Hermes Dispatch Verification (error path + real dispatch + finalize integration)"
-last_activity: "2026-09-13"
+milestone: "Real Hermes Dispatch Verification & Dispatch Hardening"
+milestone_status: "Phase 19 Complete + Urgent Fix Sweep Verified (all 10 test suites PASS, Phase 11/12 unblocked)"
+last_activity: "2026-11-16"
 ---
 
 # GSD Addon — State
 
-**Current Milestone**: 2 🔄 Executing — Dispatch Central Audit Log System (Phase 9-11)  
-**Current Phase**: 19 — Real Hermes Dispatch Verification ✅ **COMPLETE** (2026-09-13)
-**Current Plan**: 19-02-PLAN.md (Wave 2: Real Dispatch + Finalize) — complete
-**Status**: Phase 18 ✅ → Phase 19 ✅ (error path + real hermes dispatch verified)
-**Last Activity**: 2026-09-13
+**Current Milestone**: 2 🔄 Executing — Dispatch Central Audit Log System & Runtime Hardening  
+**Current Phase**: 19 — Real Hermes Dispatch Verification ✅ **COMPLETE** (2026-09-13) + Urgent Fix Sweep ✅ **COMPLETE** (2026-11-16)
+**Current Plan**: URGENT-FIX-SUMMARY.md (Wave 1-3 fixes + tests green)
+**Status**: Phase 11 ✅ (review clean, A10 pass) | Phase 12 ✅ (code-fixer prompt added) | Phase 18-19 ✅ (hermes dispatch & split verified)
+**Last Activity**: 2026-11-16
 
 ## Current Position
 
-Phase 17 (Hermes 集成) + Phase 18 (Dispatch Script Split) + Phase 19 (Real Hermes Dispatch Verification) complete → Milestone 2:
+Phase 11 (Prompts Alignment) + Phase 12 (New Prompts) + Phase 17 (Hermes 集成) + Phase 18 (Dispatch Script Split) + Phase 19 (Real Hermes Dispatch Verification) complete:
 - Phase 02 ✅: Core Timeout Hardening
 - Phase 03 ✅: Source/Install Drift Fix
 - Phase 04 ✅: Retry Wrapper Implementation
@@ -27,9 +27,12 @@ Phase 17 (Hermes 集成) + Phase 18 (Dispatch Script Split) + Phase 19 (Real Her
 - Phase 08 ✅: Dispatch Reliability Hardening (Wave 1-2) — commit e034ccb
 - Phase 09 ✅: Dispatch Central Audit Log — Tracer (complete)
 - Phase 10 ✅: Dispatch Audit System — Hardening (complete)
+- Phase 11 ✅: Dispatch Prompts Alignment (A10 passed, review clean 2026-11-16)
+- Phase 12 ✅: Dispatch Prompts Alignment — New Prompts (prompts/code-fixer.md delivered)
 - Phase 17 ✅: Hermes 工作流集成 (complete)
 - Phase 18 ✅: Dispatch Script Split (hermes/opencode independence)
-- **Phase 19 ✅**: Real Hermes Dispatch Verification (2026-09-13) — error-path (Wave 1) + real hermes plan/execute/verify on fixture + finalize integration (Wave 2)
+- **Phase 19 ✅**: Real Hermes Dispatch Verification — error-path + real hermes plan/execute/verify on fixture + finalize integration
+- **Urgent Fix Sweep ✅**: 10/10 test suites PASS, 0 failures (2026-11-16)
 
 ## Phase 08 Complete ✅ VERIFIED
 

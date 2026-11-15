@@ -3,7 +3,7 @@
 **Roadmap Version**: 1.6  
 **Total Phases**: 18  
 **Total Milestones**: 4  
-**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9: ✅ Complete | Phase 10: ✅ Complete | Phase 11-13: 🔄 Dispatch Prompts Alignment | Phase 14: ⏸️ Paused) | Phase 17: ✅ Hermes 集成完成 | Phase 18: ✅ Dispatch Script Split（完成，真實 dispatch 移至 Phase 19）
+**Status**: ✅ Milestone 1.1-1.3 Complete | 🔄 Milestone 2 Executing (Phase 9-10: ✅ Complete | Phase 11-12: ✅ Complete | Phase 13: 📋 Backlog | Phase 14: ⏸️ Paused) | Phase 17-19: ✅ Complete (Hermes 集成、腳本拆分與真實派工驗證已閉環)
 
 ---
 
@@ -474,7 +474,7 @@ Plans:
 
 **背景**: ADR-0002 識別出 prompts 格式、frontmatter、配置傳遞與 gsd-core 不對齐，導致 Phase 11+ 派工輸出無法被 gsd-core 工作流消費。此 Phase 優先改動最高影響項目。
 
-**狀態**: 📋 等待 gsd-dispatch MODE=plan 規劃
+**狀態**: ✅ 完成 (2026-11-16 審查 clean，A10 通過)
 
 **時間**: 2026-09-03 ~ 2026-09-10（5 天）
 
@@ -485,9 +485,9 @@ Plans:
 - gsd-dispatch.sh — 傳遞正確配置塊給 agents
 
 **成功標準**:
-- [ ] 所有 prompts 有 YAML frontmatter
-- [ ] gsd-dispatch 正確傳遞配置
-- [ ] Phase 12 派工輸出與 gsd-core 相容
+- [x] 所有 prompts 有 YAML frontmatter
+- [x] gsd-dispatch 正確傳遞配置
+- [x] Phase 12 派工輸出與 gsd-core 相容
 
 ---
 
@@ -497,7 +497,7 @@ Plans:
 
 **背景**: gsd-addon 當前缺少 code-fixer（修復 code-review 發現的問題）和 verify（驗證 phase 目標達成）的 prompts。此 Phase 基於 gsd-core 的 code-review-fix 和 verify-work 工作流創建。
 
-**狀態**: 📋 等待 Phase 11 完成
+**狀態**: ✅ 完成 (2026-11-16 code-fixer 與 verify 均已齊全)
 
 **時間**: 2026-09-10 ~ 2026-09-17（5 天）
 
@@ -506,8 +506,8 @@ Plans:
 - prompts/verify.md — 基於 gsd-core/workflows/verify-work.md，含 verification-patterns、overrides、命令解析
 
 **成功標準**:
-- [ ] code-fixer prompt 能正確修復 review issues
-- [ ] verify prompt 能驗證 success criteria
+- [x] code-fixer prompt 能正確修復 review issues
+- [x] verify prompt 能驗證 success criteria
 
 ---
 
@@ -718,11 +718,11 @@ Plans:
 
 ### Phase 18 成功標準
 
-- [ ] `gsd-dispatch-opencode.sh` 可獨立運行（不含任何 hermes 邏輯）
-- [ ] `gsd-dispatch-hermes.sh` 可獨立運行（不含 idle watcher、heartbeat、Node.js）
-- [ ] `gsd-dispatch.sh` shim 向下兼容（現有命令零改動）
-- [ ] 現有測試全數通過（58/58 + 12/12 + 11/11 + ≥10）
-- [ ] ⏳ 真實 hermes dispatch 驗證 → 移至 Phase 19（見 D6 Option B CHOSEN）
+- [x] `gsd-dispatch-opencode.sh` 可獨立運行（不含任何 hermes 邏輯）
+- [x] `gsd-dispatch-hermes.sh` 可獨立運行（不含 idle watcher、heartbeat、Node.js）
+- [x] `gsd-dispatch.sh` shim 向下兼容（現有命令零改動）
+- [x] 現有測試全數通過（58/58 + 12/12 + 11/11 + ≥10）
+- [x] ⏳ 真實 hermes dispatch 驗證 → 移至 Phase 19 並已完成驗收（見 Phase 19）
 
 ---
 
