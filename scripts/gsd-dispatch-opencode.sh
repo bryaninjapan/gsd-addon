@@ -304,7 +304,8 @@ MODE="${MODE:-execute}"
 # R3.2:未顯式設定時,從 phase 目錄既有版本化輸出推斷下一輪(無則 1)——僅限 check/code-review modes
 if [[ -z "${DISPATCH_ITERATION:-}" ]] && [[ "$MODE" =~ ^(check|code-review)$ ]]; then
   # Use zero-padded phase to match dir naming (e.g., 03-dispatch-source-install-drift)
-  PADDED_PHASE=$(printf "%02d" "$PHASE" 2>/dev/null || echo "$PHASE")
+  PADDED_PHASE="$PHASE"
+  [[ "$PHASE" =~ ^[0-9]+$ ]] && PADDED_PHASE="$(printf "%02d" "$PHASE")"
   # Scope glob to current mode's artifact type (PLAN-CHECK for check, REVIEW for code-review)
   if [[ "$MODE" == "check" ]]; then
     DISPATCH_ITERATION="$(find "${TARGET_DIR}/.planning/phases" -path "*/${PADDED_PHASE}-*" \
@@ -336,10 +337,11 @@ case "$MODE" in
   revise)       GSD_COMMAND="gsd-planner (revision)" ;;
   execute)      GSD_COMMAND="gsd-executor" ;;
   code-review)  GSD_COMMAND="gsd-code-reviewer" ;;
+  code-fixer)   GSD_COMMAND="gsd-code-fixer" ;;
   verify)       GSD_COMMAND="gsd-verifier" ;;
   pattern-map)  GSD_COMMAND="gsd-pattern-mapper" ;;
   *)
-    echo "✗ MODE 必須是 research、plan、check、revise、execute、code-review、verify 或 pattern-map,得到: $MODE"
+    echo "✗ MODE 必須是 research、plan、check、revise、execute、code-review、code-fixer、verify 或 pattern-map,得到: $MODE"
     exit 1
     ;;
 esac
@@ -362,6 +364,7 @@ show_usage() {
   echo "      MODE=check $0 11              (檢查 PLAN.md 品質)"
   echo "      MODE=revise $0 11             (修訂 PLAN.md)"
   echo "      MODE=code-review $0 11        (審查 commits)"
+  echo "      MODE=code-fixer $0 11         (修復 review issues)"
   echo "      MODE=verify $0 11             (驗證目標達成)"
   echo "      MODE=pattern-map $0 8         (分析碼庫 patterns)"
   echo "      MODE=research $0 8            (研究實現方式)"
@@ -817,6 +820,14 @@ elif [[ "$MODE" == "code-review" ]]; then
   else
     echo "（未找到 Phase ${PHASE} 的 REVIEW.md,請查 log: ${LOG_FILE#$PROJECT_DIR/}）"
   fi
+elif [[ "$MODE" == "code-fixer" ]]; then
+  echo "── 士兵產出的 REVIEW-FIX.md(軍師讀結論)──────────────────"
+  FIX_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" \( -name '*-REVIEW-FIX*.md' -o -name 'REVIEW-FIX.md' \) 2>/dev/null | sort)"
+  if [[ -n "$FIX_FILES" ]]; then
+    echo "$FIX_FILES" | sed "s#^#找到: #; s#${PROJECT_DIR}/##"
+  else
+    echo "（未找到 Phase ${PHASE} 的 REVIEW-FIX.md,請查 log: ${LOG_FILE#$PROJECT_DIR/}）"
+  fi
 elif [[ "$MODE" == "verify" ]]; then
   echo "── 士兵產出的 VERIFICATION.md(軍師讀結論)────────────────"
   VERIFY_FILES="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" \( -name '*-VERIFICATION.md' -o -name 'VERIFICATION.md' \) 2>/dev/null | sort)"
@@ -869,7 +880,11 @@ elif [[ "$MODE" == "revise" ]]; then
 elif [[ "$MODE" == "code-review" ]]; then
   echo "    1. 讀上面的 REVIEW.md,看有沒有 CRITICAL/HIGH"
   echo "    2. 0 CRITICAL/HIGH → 可以 merge;有的話先修再重跑 code-review"
-  echo "    3. 滿意 → MODE=verify $0 ${PHASE} 做最終 goal-backward 驗證"
+  echo "    3. 有 CRITICAL/HIGH → MODE=code-fixer $0 ${PHASE} 自動修復"
+  echo "    4. 滿意 → MODE=verify $0 ${PHASE} 做最終 goal-backward 驗證"
+elif [[ "$MODE" == "code-fixer" ]]; then
+  echo "    1. 讀上面的 REVIEW-FIX.md + git log 確認修復內容"
+  echo "    2. 滿意 → MODE=code-review $0 ${PHASE} 複審,或 MODE=verify $0 ${PHASE} 做最終驗證"
 elif [[ "$MODE" == "verify" ]]; then
   echo "    1. 讀上面的 VERIFICATION.md,看每條 success criterion 的 verdict"
   echo "    2. 全部 PASS → phase 完成,可以 commit+push、進下一個 phase"

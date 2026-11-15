@@ -49,10 +49,7 @@ test_global_script_exists() {
 
 # 测试 3: 环境变量覆盖
 test_env_override() {
-  # 这是一个验证逻辑的测试（不实际执行）
-  local script_content=$(cat "$SRC_SCRIPT")
-
-  if echo "$script_content" | grep -q 'ENV_MODEL="\${MODEL:-}"'; then
+  if grep -q 'ENV_MODEL="\${MODEL:-}"' "$SRC_SCRIPT"; then
     pass "Script supports MODEL environment variable override"
   else
     fail "Script does not properly support MODEL env override"
@@ -61,10 +58,8 @@ test_env_override() {
 
 # 测试 4: 命令行参数覆盖
 test_cli_override() {
-  local script_content=$(cat "$SRC_SCRIPT")
-
-  if echo "$script_content" | grep -q 'PHASE="\${1:-}"'; then
-    if echo "$script_content" | grep -q 'CLI_MODEL="\${2:-}"'; then
+  if grep -q 'PHASE="\${1:-}"' "$SRC_SCRIPT"; then
+    if grep -q 'CLI_MODEL="\${2:-}"' "$SRC_SCRIPT"; then
       pass "Script supports MODEL as second CLI argument"
     else
       fail "Script does not support MODEL as second argument"

@@ -11,6 +11,8 @@
 #   A6  dry-run prints CONFIG_BLOCK_LINES=7 and PROMPT_PLACEHOLDERS_LEFT=0
 #   A7  check/code-review find globs widened to *-PLAN-CHECK*.md / *-REVIEW*.md
 #   A8  existing versioned PLAN-CHECK-1.md → ITERATION auto-inferred to 2
+#   A9  single-digit phase (3) with zero-padded dir (03-*) → inference works
+#   A10 decimal phase (16.1) with 16.1-REVIEW-2.md → ITERATION auto-inferred to 3
 set -u
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -47,6 +49,9 @@ Goal text.
 
 ## Phase 12: Next Phase
 Next text.
+
+## Phase 16.1: Decimal Phase Test
+Decimal text.
 EOF
 
 # --- A1: script parses the three new env vars ---
@@ -87,7 +92,7 @@ else
 fi
 
 # --- A5: DISPATCH_ITERATION=abc and DISPATCH_MAX_ITERATIONS=0 rejected ---
-# Note: unset MODE to ensure validation runs (scoped to check/code-review modes)
+# Note: DISPATCH_ITERATION validation runs globally on explicit values (auto-inference is scoped to check/code-review modes)
 OUT_A5a="$(cd "$FIX" && env -u MODE -u RUNTIME_DIR -u TARGET_DIR DISPATCH_ITERATION=abc DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
 RC_A5a=$?
 OUT_A5b="$(cd "$FIX" && env -u MODE -u RUNTIME_DIR -u TARGET_DIR DISPATCH_MAX_ITERATIONS=0 DISPATCH_DRY_RUN=1 bash "$SCRIPT" 11 2>&1)"
@@ -137,6 +142,18 @@ if printf '%s\n' "$OUT_A9" | grep -q '^DRY_RUN: ITERATION=3$'; then
   pass "config-block-9: single-digit phase 3 with 03-REVIEW-2.md → ITERATION=3 auto-inferred"
 else
   fail "config-block-9: single-digit inference failed: $(printf '%s\n' "$OUT_A9" | grep '^DRY_RUN: ITERATION=' | tr '\n' ' ')"
+fi
+
+# --- A10: decimal phase (16.1) with 16.1-REVIEW-2.md → ITERATION auto-inferred to 3 (MEDIUM-1 fix) ---
+mkdir -p "$FIX/.planning/phases/16.1-decimal-test"
+cat > "$FIX/.planning/phases/16.1-decimal-test/16.1-REVIEW-2.md" <<'EOF'
+# Phase 16.1 Code Review
+EOF
+OUT_A10="$(cd "$FIX" && env -u RUNTIME_DIR -u TARGET_DIR MODE=code-review DISPATCH_DRY_RUN=1 bash "$SCRIPT" 16.1 2>&1)"
+if printf '%s\n' "$OUT_A10" | grep -q '^DRY_RUN: ITERATION=3$'; then
+  pass "config-block-10: decimal phase 16.1 with 16.1-REVIEW-2.md → ITERATION=3 auto-inferred"
+else
+  fail "config-block-10: decimal phase inference failed: $(printf '%s\n' "$OUT_A10" | grep '^DRY_RUN: ITERATION=' | tr '\n' ' ')"
 fi
 
 echo ""
