@@ -41,11 +41,11 @@ MODE="${MODE:-}"
 DISPATCH_DRY_RUN="${DISPATCH_DRY_RUN:-}"
 if [[ -z "$DISPATCH_DRY_RUN" ]] && [[ -z "$MODE" ]]; then
   echo "✗ FAIL: MODE 環境變數未設置(必須顯式指定)"
-  echo "可用的 MODE: research | plan | check | revise | execute | code-review | verify | pattern-map"
+  echo "可用的 MODE: research | plan | check | revise | execute | code-review | code-fixer | verify | pattern-map"
   exit 1
 fi
 MODE="${MODE:-execute}"
-[[ "$MODE" =~ ^(research|plan|check|revise|execute|code-review|verify|pattern-map)$ ]] || { echo "✗ MODE 無效: $MODE"; exit 1; }
+[[ "$MODE" =~ ^(research|plan|check|revise|execute|code-review|code-fixer|verify|pattern-map)$ ]] || { echo "✗ MODE 無效: $MODE"; exit 1; }
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET_DIR="${TARGET_DIR:-${RUNTIME_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
@@ -242,6 +242,7 @@ OUT_GLOB="*-SUMMARY.md"
 [[ "$MODE" == "verify" ]] && OUT_GLOB="*-VERIFICATION.md"
 [[ "$MODE" == "research" ]] && OUT_GLOB="*-RESEARCH.md"
 [[ "$MODE" == "code-review" ]] && OUT_GLOB="*-REVIEW*.md"
+[[ "$MODE" == "code-fixer" ]] && OUT_GLOB="*-REVIEW-FIX*.md"
 [[ "$MODE" == "pattern-map" ]] && OUT_GLOB="*-PATTERNS.md"
 OUT_FILE="$(find "${TARGET_DIR}/.planning/phases" -path "*${PHASE}*" -name "$OUT_GLOB" 2>/dev/null | sort | head -1)"
 echo "── 士兵產出: ${OUT_FILE:-（未找到 ${OUT_GLOB},請查 log: ${LOG_FILE}）}"

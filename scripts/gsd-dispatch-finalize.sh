@@ -186,6 +186,7 @@ mode = manifest.get("mode", "")
 stage_map = {
     "research": "1-research", "plan": "2-plan", "check": "3-check",
     "revise": "4-revise", "execute": "5-execute", "code-review": "6-code-review",
+    "code-fixer": "6.5-code-fixer",
     "verify": "7-verify", "pattern-map": "companion",
 }
 stage = stage_map.get(mode, "")
