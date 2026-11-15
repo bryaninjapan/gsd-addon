@@ -44,7 +44,7 @@ esac
 EOF
 chmod +x "$STUB_BIN/hermes"
 
-# --- fixture for machine-routing dispatch (ROADMAP + git, mirror test-hermes-dispatch.sh) ---
+# --- fixture for machine-routing dispatch (ROADMAP + git, mirror test-gsd-dispatch-hermes.sh) ---
 FIX="$TMPD/fixture"
 mkdir -p "$FIX/.planning/phases/11-fixture"
 git init -q "$FIX"
