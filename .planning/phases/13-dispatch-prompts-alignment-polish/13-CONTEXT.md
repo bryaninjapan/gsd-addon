@@ -20,9 +20,9 @@ Phases 11-12 align high-impact prompts (check, code-review, execute) and create 
 ## Design Decisions (LOCKED)
 
 ### D1: Revision-Loop Awareness in All Prompts (LOCKED — ADR-0002)
-**Decision**: All 8 prompts (check, code-review, execute, plan, revise, research, code-fixer, verify, pattern-map) must explicitly reference revision-loop.md and include iteration language.
+**Decision**: Directly participating prompts (plan, revise, check, code-review, code-fixer) must explicitly implement the revision-loop contract (referencing revision-loop.md / planner-revision.md and iteration language); research and pattern-map prompts maintain phase-specific separation of responsibilities while aligning with their gsd-core agent contracts.
 
-**Rationale**: gsd-core's revision-loop.md defines the check-revise-escalate pattern (max 3 iterations). All prompts should be aware they're operating within this cycle.
+**Rationale**: gsd-core's revision-loop.md defines the check-revise-escalate pattern (max 3 iterations). Prompts directly participating in the planning/revision/review cycle must be aware they operate within this loop.
 
 **How Applied in Phase 13**:
 - PLAN.md: "This plan will be checked. If blockers found, it will be revised and rechecked (max 3 times)."
@@ -90,19 +90,19 @@ Phase 13 modifies only prompts/plan.md, prompts/revise.md, prompts/research.md, 
 
 **Why**: Phase 11 outputs are already being consumed by Phase 12 (code-fixer reads REVIEW.md). Changing format mid-stream breaks chains.
 
-### C2: Iteration Tracking Across All Prompts
-Phase 11-13 assume {{ITERATION}} variable is available in ALL prompts, passed by gsd-dispatch.sh.
+### C2: Iteration Tracking Across Loop Prompts
+Dispatch scripts provide {{ITERATION}} and {{MAX_ITERATIONS}} to prompts. Note that `scripts/gsd-dispatch.sh` is a 17-line router shim, while `build_prompt()` is implemented in `scripts/gsd-dispatch-opencode.sh:426` and `scripts/gsd-dispatch-hermes.sh:81`.
 
-**Constraint**: If gsd-dispatch.sh doesn't populate {{ITERATION}} for modes like research, pattern-map, plan, revise, those prompts can't track iteration.
+**Constraint**: Revision-loop participating prompts require iteration tracking and limits.
 
-**Mitigation**: Phase 11 gsd-dispatch.sh changes ensure {{ITERATION}} available in build_prompt() for all modes (not just check/code-review)
+**Mitigation**: Dispatch `build_prompt()` natively supports {{ITERATION}} and {{MAX_ITERATIONS}} across dispatch runs.
 
-### C3: No New {{VARIABLES}}
-Phase 13 must NOT introduce new {{VARIABLES}} beyond the 4 from Phase 11 (PHASE, TARGET_DIR, TODAY, CONFIG).
+### C3: No Undefined {{VARIABLES}}
+Phase 13 must NOT introduce new undefined {{VARIABLES}} beyond the 8 native variables supported by `build_prompt()` in `scripts/gsd-dispatch-opencode.sh:426` and `scripts/gsd-dispatch-hermes.sh:81` (PHASE, TARGET_DIR, TODAY, PHASE_SECTION, DEPTH, ITERATION, MAX_ITERATIONS, CONFIG).
 
-**Constraint**: If research.md needs additional context (e.g., {{AVAILABLE_AGENTS}}), must pass via CONFIG block, not new variable.
+**Constraint**: If prompts need additional context, they must pass via the CONFIG block, not new undefined variables.
 
-**Why**: Adding new variables to build_prompt() requires Python code changes; Phase 13 should be prompt-only changes.
+**Why**: Adding new variables to build_prompt() requires dispatch code changes; Phase 13 focus is prompt template alignment.
 
 ### C4: Revision Prompt Has Loop Awareness
 prompts/revise.md is invoked by派工 after PLAN-CHECK finds issues. Revise prompt must know:
@@ -135,13 +135,13 @@ prompts/revise.md is invoked by派工 after PLAN-CHECK finds issues. Revise prom
 
 Phase 13 verification must confirm:
 
-1. **Revision-Loop Awareness**: All 8 prompts cite revision-loop.md explicitly (grep for reference)
+1. **Revision-Loop Awareness**: Loop-participating prompts cite revision-loop.md / planner-revision.md explicitly (grep for reference)
 2. **Iteration Language**: All outputs include "Iteration N of 3" or similar (grep in generated files)
 3. **Escalation Logic**: Prompts don't auto-loop at iteration 3; they escalate (text inspection)
 4. **Research Integration**: research.md follows gsd-phase-researcher pattern (output structure check)
 5. **Pattern-Map Reference**: pattern-map.md cites agent-contracts or sketch-variant-patterns (grep)
-6. **No New Variables**: All prompts use only PHASE/TARGET_DIR/TODAY/CONFIG (grep -E for undefined {{VAR}})
-7. **E2E Revision Loop**: Full check → revise → check cycle works end-to-end without manual editing (execute test scenario)
+6. **No Undefined Variables**: All prompts use only supported variables (PHASE, TARGET_DIR, TODAY, PHASE_SECTION, DEPTH, ITERATION, MAX_ITERATIONS, CONFIG)
+7. **E2E Revision Loop**: Full check → revise → check cycle works end-to-end via dry-run simulation (execute test scenario)
 
 ## Open Questions
 

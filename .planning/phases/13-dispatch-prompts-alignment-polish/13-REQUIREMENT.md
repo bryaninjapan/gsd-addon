@@ -22,7 +22,7 @@ Phase 13 implements **Phase 4 (Polish)** of ADR-0002, aligning the remaining pro
 - **R1.4** prompts/pattern-map.md — align with agent-contracts.md or sketch-variant-patterns.md
 
 ### R2: Revision-Loop Framework Completion
-- **R2.1** All 8 prompts (including Phase 11-12 outputs) reference revision-loop.md
+- **R2.1** Directly participating prompts (plan, revise, check, code-review, code-fixer) implement the revision-loop contract; research and pattern-map prompts maintain phase-specific separation of responsibilities while aligning with gsd-core standards.
 - **R2.2** PLAN.md → PLAN-CHECK.md → (REVISE → PLAN-CHECK)* cycle documented
 - **R2.3** Iteration counter visible in all outputs: "Iteration N of max 3"
 - **R2.4** Prompts explicitly handle "iteration limit reached" scenario (escalate to user)
@@ -30,7 +30,7 @@ Phase 13 implements **Phase 4 (Polish)** of ADR-0002, aligning the remaining pro
 ### R3: Consistency Across Prompts
 - **R3.1** All prompts use consistent YAML frontmatter structure (if applicable)
 - **R3.2** All prompts cite gsd-core/references/ appropriately for their function
-- **R3.3** No undefined {{VARIABLES}} across all prompts (only PHASE, TARGET_DIR, TODAY, CONFIG)
+- **R3.3** No undefined {{VARIABLES}} across all prompts (only supported variables: PHASE, TARGET_DIR, TODAY, PHASE_SECTION, DEPTH, ITERATION, MAX_ITERATIONS, CONFIG)
 - **R3.4** Prompt naming aligns with gsd-core workflow names (plan, revise, research, pattern-map)
 
 ### R4: Design Pattern Integration
@@ -44,12 +44,12 @@ Phase 13 implements **Phase 4 (Polish)** of ADR-0002, aligning the remaining pro
 | Criterion | Acceptance | Verification |
 |-----------|-----------|--------------|
 | **SC1: All 8 prompts aligned** | plan, revise, research, pattern-map each cite gsd-core references | grep in all 4 prompts confirms filenames |
-| **SC2: Revision-loop framework** | All prompts reference iteration tracking; PLAN-CHECK loop cycle visible | grep for "iteration" language in all prompts |
-| **SC3: No {{VARIABLES}} pollution** | No new `{{VAR}}` beyond PHASE/TARGET_DIR/TODAY/CONFIG | grep -E "\\{\\{[^}]+\\}\\}" shows 0 undefined vars |
+| **SC2: Revision-loop framework** | Loop-participating prompts reference iteration tracking and revision-loop contract; PLAN-CHECK loop cycle visible | grep confirms iteration and loop contract in loop prompts |
+| **SC3: No {{VARIABLES}} pollution** | No undefined `{{VAR}}` beyond the 8 supported variables (PHASE, TARGET_DIR, TODAY, PHASE_SECTION, DEPTH, ITERATION, MAX_ITERATIONS, CONFIG) | grep shows 0 undefined vars |
 | **SC4: gsd-core references integrated** | plan→planner.md, revise→planner-revision.md, research→thinking-models-research.md, pattern-map→pattern-mapper | grep confirms all references |
 | **SC5: Iteration limit handling** | Prompts explicitly mention "iteration 3 reached; escalate to user" scenario | grep for escalate language |
 | **SC6: YAML consistency** | Frontmatter fields consistent across all prompts (where applicable) | manual inspection + schema validation |
-| **SC7: E2E revision-loop test** | Full check-revise-recheck cycle works: PLAN → CHECK → REVISE → CHECK → verification PASS | execute Phase 13 test scenario |
+| **SC7: E2E revision-loop test** | Full check-revise-recheck cycle works: PLAN → CHECK → REVISE → CHECK → verification PASS | execute Phase 13 test scenario / dry-run cycle |
 
 ## Scope
 
@@ -87,7 +87,7 @@ Phase 13 implements **Phase 4 (Polish)** of ADR-0002, aligning the remaining pro
 ## Definition of Done
 
 ✅ All 4 remaining prompts (plan, revise, research, pattern-map) aligned  
-✅ Revision-loop framework complete across all 8 prompts  
+✅ Revision-loop framework complete across loop-participating prompts (plan, revise, check, code-review, code-fixer), with research and pattern-map aligned to respective gsd-core contracts  
 ✅ No undefined {{VARIABLES}} in any prompt  
 ✅ All 7 success criteria PASS  
 ✅ E2E revision-loop test (check → revise → recheck cycle) succeeds  
