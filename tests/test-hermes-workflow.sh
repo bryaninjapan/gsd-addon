@@ -210,7 +210,7 @@ cat > "$TMPD/machines.json" <<'EOF'
   "version": "1.0",
   "machines": {
     "localhost": { "name": "Local Development", "type": "local", "url": "localhost", "ssh_key": null },
-    "oracle-mcp-tunnel": { "name": "Oracle Cloud Instance", "type": "ssh", "url": "158.179.178.105",
+    "oracle-mcp-tunnel": { "name": "Oracle Cloud Instance", "type": "ssh", "url": "<ORACLE_VM_IP>",
       "ssh_user": "ubuntu", "ssh_key": "~/.ssh/oracle_instance_key.pem", "ssh_port": 22, "hermes_installed": false }
   },
   "default_machine": "localhost"

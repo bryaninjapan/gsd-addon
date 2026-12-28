@@ -64,7 +64,7 @@ audit system and the exit-code contract (0/124/125). A second `workflow` subcomm
 | R4 | Phase 工作流範本（phase 1→2→3）(13.2) | ≥5 YAML templates in a new `workflows/` dir (see D6): phase-chain, recovery, cost-optimized-night, verify-gate, parallel-waves, monitor-watchdog. | ROADMAP success criterion "工作流範本庫完成（≥5 個範本）" (`ROADMAP.md:674`) |
 | R5 | 失敗恢復工作流 (13.2) | Template that detects a failed dispatch (manifest `status: failed` / exit 125 / missing SUMMARY) and re-runs with `VARIANT=max` or invokes the Phase 15 diagnosis path. | `gsd-dispatch.sh:700-706` (error mapping), manifest end section `:525-567` |
 | R6 | 成本優化工作流（凌晨派工）(13.2) | `hermes cron create "0 2 * * *" "<dispatch command>" --deliver telegram --model <cheap> --workdir <TARGET_DIR>`. **Already proven** — 2 live cron jobs on this machine. | `hermes cron status` / `hermes cron list` (verified: gateway running, jobs firing) |
-| R7 | 多機器派工協調 (13.3) | Machine registry (hosts + ssh/`hermes peer`) + remote dispatch driver. One real host exists: `oracle-mcp-tunnel` (158.179.178.105, ubuntu, key `~/.ssh/oracle_instance_key.pem`). Scope decision needed — see O1. | `~/.ssh/config` (verified), `hermes peer list` (verified: 0 peers registered) |
+| R7 | 多機器派工協調 (13.3) | Machine registry (hosts + ssh/`hermes peer`) + remote dispatch driver. One real host exists: `oracle-mcp-tunnel` (<ORACLE_VM_IP>, ubuntu, key `~/.ssh/oracle_instance_key.pem`). Scope decision needed — see O1. | `~/.ssh/config` (verified), `hermes peer list` (verified: 0 peers registered) |
 | R8 | 工作流進度追蹤 (13.3) | Per-workflow `workflow-state.json` (step → status/duration/session_id) + reuse of Phase 9/10 manifest & event YAML; optional `hermes kanban` board per project for visual tracking. | `gsd-dispatch.sh:254-260` (LOG_TS/manifest paths), `scripts/gsd-dispatch-finalize.sh` (existing event pipeline) |
 | R9 | 監控與告警 (13.3) | Dispatch completion/failure notifications via `hermes send --to telegram`; optional OTLP health export (`hermes monitoring`, currently disabled). Telegram is the established channel on this machine (existing cron `deliver: telegram`). | `hermes send --list` (verified: telegram targets), `hermes monitoring status` (verified: OTLP disabled) |
 
@@ -344,7 +344,7 @@ additively (Phase 9/10).
 
 **Open — for the human:**
 1. **O1 — Real multi-machine dispatch scope (13.3).** Must Phase 17 actually run dispatches on a
-   remote host (e.g. `oracle-mcp-tunnel` @ 158.179.178.105, verified in `~/.ssh/config`), or is a
+   remote host (e.g. `oracle-mcp-tunnel` @ <ORACLE_VM_IP>, verified in `~/.ssh/config`), or is a
    working `machines.json` + ssh-driver scaffold with a local-only E2E enough? *Why research can't
    answer:* it is an infrastructure/business decision about which hosts are real dispatch targets
    (VM provisioning, credentials, whether the VM has gsd-addon + hermes installed). *Impact:*

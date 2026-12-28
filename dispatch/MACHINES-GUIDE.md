@@ -14,7 +14,7 @@ checkpoint(需人工確認 VM 已預置 hermes + gsd-addon)。
   "machines": {
     "localhost": { "name": "Local Development", "type": "local", "url": "localhost", "ssh_key": null },
     "oracle-mcp-tunnel": { "name": "Oracle Cloud Instance", "type": "ssh",
-      "url": "158.179.178.105", "ssh_user": "ubuntu",
+      "url": "<ORACLE_VM_IP>", "ssh_user": "ubuntu",
       "ssh_key": "~/.ssh/oracle_instance_key.pem", "ssh_port": 22,
       "hermes_installed": false }
   },

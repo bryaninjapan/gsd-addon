@@ -33,7 +33,7 @@ date: 2026-09-03
 
 ## Deferred to Phase 18+
 
-- **Real multi-machine execution** — Live dispatch to oracle-mcp-tunnel (158.179.178.105); requires VM provisioning + hermes/gsd-addon install validation
+- **Real multi-machine execution** — Live dispatch to oracle-mcp-tunnel (<ORACLE_VM_IP>); requires VM provisioning + hermes/gsd-addon install validation
 - **Public documentation upgrade** — README.md Hermes section, GLOBAL-SETUP.md runtime section, training for external users
 - **OTLP monitoring** — `hermes monitoring` enable + export to observability stack
 - **Kanban-based workflow UX** — `hermes kanban` dashboard integration (currently phase 17 uses self-contained JSON DAG runner)

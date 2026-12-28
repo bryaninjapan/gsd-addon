@@ -91,7 +91,7 @@ finalize Hermes 支持,完成 ROADMAP 13.3。真實 VM 派工為 CONTEXT D1 鎖�
 ## Open Checkpoint(人工)
 
 **Live VM dispatch(oracle-mcp-tunnel)**:需 VM 預置 hermes + gsd-addon。驗證:
-`ssh ubuntu@158.179.178.105 "hermes status"`。此 checkpoint 在 Phase 18+ 或使用者明確要求時啟用
+`ssh ubuntu@<ORACLE_VM_IP> "hermes status"`。此 checkpoint 在 Phase 18+ 或使用者明確要求時啟用
 (CONTEXT D1 鎖定,非本 phase 阻塞項)。
 
 ## Verify Commands
